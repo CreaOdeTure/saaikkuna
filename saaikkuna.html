@@ -56,7 +56,6 @@ td.tuuli svg{width:22px;height:22px;vertical-align:middle}
 td.nolla{color:#9aa0a6}
 td.ero{outline:2px solid var(--ero);outline-offset:-3px}
 tr.paiva-vaihtuu td{height:auto;padding:5px 10px;text-align:left;font-size:12px;font-weight:600;background:#f8f9fa;color:#333}
-tr.paiva-vaihtuu.jakso td{font-weight:500;color:#1A4FA3;background:#EAF1FB;white-space:normal}
 tbody tr.rivi{cursor:pointer}
 tbody tr.rivi:hover td.saa{background:#f4f7fb}
 tr.tiedot td{height:auto;white-space:normal;text-align:left;padding:8px 10px;font-size:13px;line-height:1.5;background:#f6f8fb}
@@ -289,11 +288,20 @@ function alkuhetki() {
 }
 const iso = ms => new Date(ms).toISOString().slice(0, 19) + "Z";
 // Yksi taulukon solujoukko: jakso [t, t + kesto h). Lämpötila ja tuuli jakson alusta,
-// sade ja sää koko jaksolta. Valoisuus ja yö arvioidaan jakson puolivälistä.
+// sade ja sää koko jaksolta.
+// Valoisuus: tunnin rivillä auringon korkeus tunnin puolivälissä. Pidemmällä jaksolla
+// lasketaan valoisat tunnit: vähintään 3 = valoisa, 1–2 = hämärä, 0 = pimeä.
 function rivi(t, kesto, p, lampo, tuuli, tuulesta, sade, saa, avain) {
-  const el = auringonKorkeus(new Date(t + kesto * TUNTI / 2), p.lat, p.lon);
+  let valo;
+  if (kesto === 1) valo = valoisuus(auringonKorkeus(new Date(t + TUNTI / 2), p.lat, p.lon));
+  else {
+    let valoisia = 0;
+    for (let i = 0; i < kesto; i++) if (auringonKorkeus(new Date(t + (i + 0.5) * TUNTI), p.lat, p.lon) > -0.833) valoisia++;
+    valo = valoisia >= 3 ? "paiva" : valoisia >= 1 ? "hamara" : "yo";
+  }
   const taivas = avain && (["selkea","melkein","puoli"].includes(avain[0]) || avain[2]);
-  return {t, kesto, lampo, tuuli, tuulesta, suunta: tuulesta == null ? null : (tuulesta + 180) % 360, sade, saa, avain, yo: !!taivas && el < -0.833, valo: valoisuus(el)};
+  // Aurinko symbolissa vain valoisaksi merkityllä rivillä, muuten kuu.
+  return {t, kesto, lampo, tuuli, tuulesta, suunta: tuulesta == null ? null : (tuulesta + 180) % 360, sade, saa, avain, yo: !!taivas && valo !== "paiva", valo};
 }
 async function fmiKysely(kysely, parametrit, p) {
   const a = alkuhetki();
@@ -447,16 +455,12 @@ function kuvaus(nimi, r) {
 }
 function piirra() {
   const tz = tila.paikka && tila.paikka.tz || undefined;
-  let html = "", edPaiva = null, edKesto = 1, erojaYht = 0;
+  let html = "", edPaiva = null, erojaYht = 0;
   for (const {t, kesto, f, y} of tila.rivit) {
     const r = f || y, o = osat(new Date(t), tz), paiva = o.day + "." + o.month, k = t;
     if (paiva !== edPaiva) {
       html += `<tr class="paiva-vaihtuu"><td colspan="9">${esc(o.weekday.charAt(0).toUpperCase() + o.weekday.slice(1))} ${esc(paiva)}.</td></tr>`;
       edPaiva = paiva;
-    }
-    if (kesto !== edKesto) {
-      html += `<tr class="paiva-vaihtuu jakso"><td colspan="9">${kesto > 1 ? `Tästä eteenpäin ${kesto} tunnin jaksot: sade on jakson yhteismäärä, lämpötila ja tuuli jakson alusta.` : "Tästä eteenpäin tunneittain."}</td></tr>`;
-      edKesto = kesto;
     }
     const e = erot(f, y);
     erojaYht += e.size;
