@@ -1,0 +1,6 @@
+# Julkaistaan GitHub Pagesiin vain verkkosovellus.
+# Kaikki muu (Python-ohjelma, asetukset) pysyy vain tällä koneella.
+*
+!.gitignore
+!index.html
+!saaikkuna.html
