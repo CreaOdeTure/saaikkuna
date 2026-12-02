@@ -4,3 +4,8 @@
 !.gitignore
 !index.html
 !saaikkuna.html
+!manifest.webmanifest
+!sw.js
+!ikoni-192.png
+!ikoni-512.png
+!apple-touch-icon.png

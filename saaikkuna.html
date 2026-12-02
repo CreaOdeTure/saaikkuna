@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1F5FBF">
 <title>Sääikkuna</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="ikoni-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sääikkuna">
 <style>
 /* VOICE arkinen työkalu: selkeä, tiivis, luettava ulkona puhelimella
    IDEA kahden ennusteen vertailutaulukko kuin sanomalehden säätaulu
@@ -16,7 +22,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-.wrap{max-width:780px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-left)) 24px max(12px,env(safe-area-inset-right))}
+.wrap{max-width:780px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 h1{font-size:22px;line-height:1.1;margin:4px 0 10px;letter-spacing:-.01em}
 .haku{position:relative;display:flex;gap:8px}
 .haku input{flex:1;font:inherit;font-size:16px;height:44px;padding:0 12px;border:1.5px solid #9aa3ad;border-radius:8px;background:#fff;color:var(--ink)}
@@ -535,6 +541,10 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---------- Käynnistys ---------- */
+// Taustaskripti tekee sivusta asennettavan sovelluksen (ei toimi paikallisesta tiedostosta).
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 let tallennettu = null;
 try { tallennettu = JSON.parse(localStorage.getItem(AVAIN)); } catch {}
 if (tallennettu && Number.isFinite(tallennettu.lat)) lataa(tallennettu);
