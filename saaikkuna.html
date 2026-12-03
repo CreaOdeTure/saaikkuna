@@ -25,8 +25,21 @@ body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflo
 .wrap{max-width:780px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 h1{font-size:22px;line-height:1.1;margin:4px 0 10px;letter-spacing:-.01em}
 .haku{position:relative;display:flex;gap:8px}
-.haku input{flex:1;font:inherit;font-size:16px;height:44px;padding:0 12px;border:1.5px solid #9aa3ad;border-radius:8px;background:#fff;color:var(--ink)}
-.haku input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px #1f5fbf33}
+.kentta{position:relative;flex:1;display:flex}
+.kentta input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.kentta .sisanappi{position:absolute;top:4px;width:36px;height:36px;padding:0;border:0;background:none;justify-content:center;color:var(--mu);border-radius:6px}
+.kentta .sisanappi:hover{background:#eef1f4;color:var(--ink)}
+.kentta .sisanappi svg{width:22px;height:22px}
+#tyhjenna{right:4px}
+#tahti{right:40px}
+#tahti[aria-pressed="true"]{color:#E3A008}
+.suosikit{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;touch-action:none;-webkit-user-select:none;user-select:none}
+.suosikki{height:34px;padding:0 12px;font-size:14px;border-radius:17px;border:1.5px solid #c5cbd2;background:#f4f6f8;-webkit-touch-callout:none;touch-action:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.suosikki.valittu{background:var(--acc);border-color:var(--acc);color:#fff}
+.suosikki.raahataan{position:relative;z-index:30;box-shadow:0 6px 16px #0003;opacity:.92;transition:none}
+.suosikki input{-webkit-user-select:text;user-select:text;font:inherit;font-size:16px;width:9em;height:28px;border:0;padding:0 4px;border-radius:4px;background:#fff;color:var(--ink)}
+.haku input#paikka{flex:1;font:inherit;font-size:16px;height:44px;padding:0 78px 0 12px;border:1.5px solid #9aa3ad;border-radius:8px;background:#fff;color:var(--ink)}
+.haku input#paikka:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px #1f5fbf33}
 button{font:inherit;font-size:15px;height:44px;padding:0 12px;border-radius:8px;border:1.5px solid #9aa3ad;background:#f4f6f8;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 button:hover{background:#e9edf1}
 button:focus-visible{outline:3px solid #1f5fbf66;outline-offset:1px}
@@ -86,6 +99,9 @@ footer a{color:var(--acc)}
 .tutkaselite .arvot{position:relative;height:16px;margin-top:2px}
 .tutkaselite .arvot span{position:absolute;transform:translateX(-50%)}
 .tutkaselite .arvot span:last-child{transform:translateX(-100%)}
+.salamaselite{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:8px 2px 0;font-size:12px;color:var(--mu)}
+.salamaselite svg{width:14px;height:16px;vertical-align:-3px;margin-right:3px}
+#kartta .leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.45}
 #tutkatila{font-size:13px;color:var(--mu);margin:6px 2px 0;min-height:19px}
 #tutkatila.virhe{color:#a00}
 @media(max-width:420px){table{font-size:13px}th{font-size:11px}td{padding:0 1px}td.tuuli span{min-width:0}td.tuuli svg{width:17px;height:17px;margin-left:1px}td svg.ik{width:26px;height:26px}.nappiteksti{display:none}}
@@ -95,11 +111,16 @@ footer a{color:var(--acc)}
 <div class="wrap">
   <h1>Sääikkuna</h1>
   <form class="haku" id="hakulomake" autocomplete="off">
-    <input id="paikka" type="search" placeholder="Paikkakunta, esim. Hirvikoski" aria-label="Paikkakunta" aria-autocomplete="list" aria-controls="ehd" enterkeyhint="search">
+    <div class="kentta">
+      <input id="paikka" type="search" placeholder="Paikkakunta, esim. Hirvikoski" aria-label="Paikkakunta" aria-autocomplete="list" aria-controls="ehd" enterkeyhint="search">
+      <button type="button" class="sisanappi" id="tahti" title="Lisää suosikiksi" aria-label="Lisää suosikiksi" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
+      <button type="button" class="sisanappi" id="tyhjenna" title="Tyhjennä" aria-label="Tyhjennä hakukenttä" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <button type="button" id="sijainti" title="Oma sijainti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="nappiteksti">Sijainti</span></button>
     <button type="button" id="paivita" title="Päivitä"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="nappiteksti">Päivitä</span></button>
     <ul id="ehd" role="listbox" hidden></ul>
   </form>
+  <div class="suosikit" id="suosikit" hidden></div>
   <div class="valilehdet" role="tablist">
     <button type="button" role="tab" id="v-ennuste" aria-selected="true" aria-controls="ennustenakyma">Ennuste</button>
     <button type="button" role="tab" id="v-tutka" aria-selected="false" aria-controls="tutkanakyma">Tutka</button>
@@ -114,8 +135,9 @@ footer a{color:var(--acc)}
     </div>
     <div id="tutkatila"></div>
     <div class="tutkaselite" id="tutkaselite"></div>
+    <div class="salamaselite" id="salamaselite"></div>
     <p class="huom" id="tutkahuom" hidden></p>
-    <footer>Sadetutka: <a href="https://www.ilmatieteenlaitos.fi/avoin-data">Ilmatieteenlaitos</a> (CC BY 4.0), sateen intensiteetti (mm/h) viimeiseltä 3 tunnilta 5 minuutin välein. Ilmatieteenlaitoksen avoimessa datassa ei ole tutkaennustetta. Taustakartta: © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-tekijät.</footer>
+    <footer>Sadetutka: <a href="https://www.ilmatieteenlaitos.fi/avoin-data">Ilmatieteenlaitos</a> (CC BY 4.0), sateen intensiteetti (mm/h) viimeiseltä 3 tunnilta 5 minuutin välein. Salamahavainnot: Ilmatieteenlaitos (CC BY 4.0); kussakin kuvassa näkyvät edeltävän puolen tunnin salamat. Ilmatieteenlaitoksen avoimessa datassa ei ole tutkaennustetta. Taustakartta: © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-tekijät.</footer>
   </section>
   <section id="ennustenakyma" role="tabpanel" aria-labelledby="v-ennuste">
   <div class="taulu">
@@ -523,6 +545,7 @@ function naytaTila(teksti, virhe = false, ennustetieto = false) { $("tila").text
 async function lataa(paikka) {
   const nro = ++hakuNro;
   tila.valittu = paikka;
+  paivitaSuosikit();
   tutkaPaikka(paikka);
   $("paivita").disabled = true;
   naytaTila("Haetaan ennusteita…");
@@ -536,6 +559,7 @@ async function lataa(paikka) {
   tila.rivit = aikajana(tila.fmi, tila.yr, paikka);
   tila.ladattu = Date.now();
   $("paikka").value = paikka.nimi;
+  paivitaSuosikit();
   $("fmiotsikko").textContent = tila.lahde === "ecmwf" ? "Ilmatieteenl. (ECMWF)" : "Ilmatieteenlaitos";
   $("huom").hidden = tila.lahde !== "ecmwf";
   $("huom").textContent = "Pohjoismaiden ulkopuolella Ilmatieteenlaitokselta saa vain malliennusteen ilman pilvisyyttä: symboli näytetään vain sateelle, ja sateen laji on arvioitu lämpötilasta.";
@@ -665,10 +689,14 @@ const TUTKA_HISTORIA = 3 * TUNTI, TUTKA_VALI = 5 * 60e3, TUTKA_SADE = 75e3;
 const TUTKA_TAHTI = 350, TUTKA_TAUKO = 5;  // animaation askel (ms) ja pysähdys uusimpaan kuvaan (askelia)
 const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
 const VALILEHTI = "saaikkuna-valilehti";
-// Alue, jolle karttaa voi vierittää: tutkakomposiitin alue (15,3–42,7° E, 57,1–70,8° N) väljästi.
-const TUTKA_ALUE = [[56.3, 12.5], [71.6, 40]];
-// Alue, jolta tutkadataa on (tutkien kattavuus); kauimmaisessa loitonnuksessa se mahtuu kokonaan näkyviin.
-const TUTKA_KATTAVUUS = [[57.8, 17.2], [71.0, 34.8]];
+// Alue, jolta salamahavaintoja on (Pohjoismaat, Baltia, Pohjois-Saksa ja -Puola); kauimmaisessa
+// loitonnuksessa se mahtuu kokonaan näkyviin. Karttaa voi vierittää hieman tätä laajemmalla alueella.
+const SALAMA_ALUE = [[51.5, 2], [71.5, 36]];
+const TUTKA_ALUE = [[49.5, -4], [73.5, 43]];
+const SALAMA_KYSELY = "fmi::observations::lightning::multipointcoverage";
+const SALAMA_IKKUNA = 30 * 60e3;  // kuvassa näytetään sitä edeltävän puolen tunnin salamat
+const SALAMA_VARIT = [[10, "#FFE14D", "alle 10 min"], [20, "#FF9A1F", "10–20 min"], [30, "#E0201B", "20–30 min"]];
+const SALAMA_MUOTO = [[0.12,-0.5],[-0.24,0.06],[-0.01,0.06],[-0.14,0.5],[0.26,-0.1],[0.03,-0.1],[0.22,-0.5]];
 // Kattavuusmaski: tutkan ulkopuoliset alueet ovat datassa negatiivisia (alle −0,5); ne läpinäkyviksi, muu peittäväksi.
 const TUTKA_MASKI_SLD = `<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld"><NamedLayer><Name>Radar:radar_finland_cappi_rate</Name><UserStyle><FeatureTypeStyle><Rule><RasterSymbolizer><ColorMap type="intervals"><ColorMapEntry color="#000000" quantity="-0.5" opacity="0"/><ColorMapEntry color="#000000" quantity="1000000" opacity="1"/></ColorMap></RasterSymbolizer></Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>`;
 const TUTKA_VARJO = "rgba(38,44,52,.42)";
@@ -678,7 +706,7 @@ const IKONI_TOISTA = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5
 const IKONI_TAUKO = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>`;
 
 const tutka = {kartta: null, merkki: null, peite: null, paikka: null, ajat: [], i: 0, kuvat: new Map(),
-  nakyma: null, soi: false, ajastin: null, tauko: 0, haettu: 0};
+  nakyma: null, soi: false, ajastin: null, tauko: 0, haettu: 0, salamat: [], salamatHaettu: 0, naytetyt: []};
 let valilehti = "ennuste", leafletLupaus = null;
 
 function lisaaPaahan(tagi, ominaisuudet) {
@@ -713,14 +741,21 @@ function luoKartta() {
   k.createPane("nimet");
   Object.assign(k.getPane("nimet").style, {zIndex: 450, pointerEvents: "none"});
   L.tileLayer(esri + "Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, pane: "nimet"}).addTo(k);
+  // Salamat piirretään omalle kankaalleen kaiken muun päälle (paikkamerkkiä lukuun ottamatta).
+  k.createPane("salamat");
+  Object.assign(k.getPane("salamat").style, {zIndex: 460, pointerEvents: "none"});
+  tutka.kangas = L.DomUtil.create("canvas", "leaflet-zoom-hide", k.getPane("salamat"));
+  k.on("resize", piirraSalamat);
+  k.on("click", salamaTiedot);
+  k.on("movestart zoomstart", () => k.closePopup());  // salaman inforuutu suljetaan, kun karttaa liikutetaan
   k.on("moveend", nakymaMuuttui);
   k.on("resize", rajaaZoom);
   rajaaZoom();
 }
-// Kauimmaisessa loitonnuksessa koko tutkan kattama alue mahtuu yhteen näkymään, mutta ei loitommas.
+// Kauimmaisessa loitonnuksessa koko salama-alue mahtuu yhteen näkymään, mutta ei loitommas.
 function rajaaZoom() {
   const k = tutka.kartta;
-  k.setMinZoom(Math.max(3, Math.floor(k.getBoundsZoom(TUTKA_KATTAVUUS, false) * 4) / 4));
+  k.setMinZoom(Math.max(2, Math.floor(k.getBoundsZoom(SALAMA_ALUE, false) * 4) / 4));
 }
 function keskita(p) {
   const k = tutka.kartta, ll = L.latLng(p.lat, p.lon);
@@ -833,9 +868,104 @@ function naytaKehys(i) {
   const sitten = Math.round((Date.now() - t) / 60e3);
   const ika = tutka.i === tutka.ajat.length - 1 ? `uusin, ${sitten} min sitten` : sitten < 60 ? `${sitten} min sitten` : `${Math.floor(sitten / 60)} h ${sitten % 60} min sitten`;
   $("tutka-aika").innerHTML = `klo ${esc(o.hour)}.${esc(o.minute)}<small>${ika}</small>`;
+  piirraSalamat();
   if (!tutka.nakyma) return;
   const [url, im] = tutkaKuva(t);
   if (im.valmis) asetaPeite(url);  // muuten kuva asetetaan, kun se on latautunut
+}
+
+/* ---------- Salamat ---------- */
+// Havaitut salamat: sijainti, aika, huippuvirta ja onko kyseessä maasalama vai pilvisalama.
+async function haeSalamat(pakota = false) {
+  if (!tutka.ajat.length || (!pakota && Date.now() - tutka.salamatHaettu < 60e3)) return;
+  tutka.salamatHaettu = Date.now();
+  const iso = t => new Date(t).toISOString().replace(/\.\d+Z$/, "Z");
+  const [[la1, lo1], [la2, lo2]] = TUTKA_ALUE;
+  const url = `${FMI_URL}?service=WFS&version=2.0.0&request=getFeature&storedquery_id=${SALAMA_KYSELY}`
+    + `&starttime=${iso(tutka.ajat[0] - SALAMA_IKKUNA)}&endtime=${iso(Date.now())}&bbox=${lo1},${la1},${lo2},${la2}`;
+  try {
+    const v = await fetch(url);
+    if (!v.ok) throw new Error("HTTP " + v.status);
+    const xml = new DOMParser().parseFromString(await v.text(), "text/xml");
+    const kentat = [...xml.getElementsByTagName("swe:field")].map(f => f.getAttribute("name"));
+    const sij = (xml.getElementsByTagName("gmlcov:positions")[0] || {}).textContent || "";
+    const arvot = ((xml.getElementsByTagName("gml:doubleOrNilReasonTupleList")[0] || {}).textContent || "").trim().split("\n");
+    const luvut = sij.trim().split(/\s+/).filter(Boolean).map(Number);
+    const ki = n => kentat.indexOf(n);
+    const salamat = [];
+    for (let j = 0; j + 2 < luvut.length; j += 3) {
+      const a = (arvot[j / 3] || "").trim().split(/\s+/).map(Number);
+      salamat.push({lat: luvut[j], lon: luvut[j + 1], t: luvut[j + 2] * 1000,
+        virta: a[ki("peak_current")], maa: a[ki("cloud_indicator")] === 0});
+    }
+    tutka.salamat = salamat.sort((x, y) => x.t - y.t);
+    paivitaSalamaselite();
+    piirraSalamat();
+  } catch (e) {
+    $("salamaluku").textContent = "Salamatietoja ei saatu.";
+  }
+}
+function salamaPolku(g, x, y, koko) {
+  g.beginPath();
+  SALAMA_MUOTO.forEach(([a, b], j) => g[j ? "lineTo" : "moveTo"](x + a * koko, y + b * koko));
+  g.closePath();
+}
+// Puolen tunnin jakso kuvan jakson loppuun asti; uusimmassa kuvassa nykyhetkeen asti.
+function salamaIkkuna() {
+  const viim = tutka.i === tutka.ajat.length - 1, T = tutka.ajat[tutka.i];
+  const loppu = viim ? Math.max(Date.now(), T + TUTKA_VALI) : T + TUTKA_VALI;
+  return [loppu - SALAMA_IKKUNA, loppu];
+}
+function piirraSalamat() {
+  const k = tutka.kartta, c = tutka.kangas;
+  if (!k || !c) return;
+  const koko = k.getSize(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  c.width = koko.x * dpr; c.height = koko.y * dpr;
+  c.style.width = koko.x + "px"; c.style.height = koko.y + "px";
+  L.DomUtil.setPosition(c, k.containerPointToLayerPoint([0, 0]));
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  tutka.naytetyt = [];
+  if (tutka.kehysPiirretty !== tutka.i) k.closePopup();  // salaman inforuutu suljetaan, kun kuva vaihtuu
+  tutka.kehysPiirretty = tutka.i;
+  if (!tutka.ajat.length || !tutka.salamat.length) return;
+  const [alku, loppu] = salamaIkkuna();
+  g.lineJoin = "round";
+  g.strokeStyle = "#3a2a00";
+  for (const s of tutka.salamat) {  // vanhimmasta uusimpaan, jolloin uusimmat jäävät päällimmäisiksi
+    if (s.t < alku || s.t >= loppu) continue;
+    const p = k.latLngToContainerPoint([s.lat, s.lon]);
+    if (p.x < -20 || p.y < -20 || p.x > koko.x + 20 || p.y > koko.y + 20) continue;
+    const ika = (loppu - s.t) / 60e3, vari = (SALAMA_VARIT.find(([m]) => ika < m) || SALAMA_VARIT[2])[1];
+    const kk = s.maa ? 24 : 17;
+    salamaPolku(g, p.x, p.y, kk);
+    g.fillStyle = vari;
+    g.lineWidth = s.maa ? 1.5 : 1.2;
+    g.fill(); g.stroke();
+    tutka.naytetyt.push({x: p.x, y: p.y, s});
+  }
+}
+function salamaTiedot(e) {
+  let paras = null, etaisyys = 18;
+  for (const n of tutka.naytetyt) {
+    const d = Math.hypot(n.x - e.containerPoint.x, n.y - e.containerPoint.y);
+    if (d <= etaisyys) { paras = n; etaisyys = d; }
+  }
+  if (!paras) return;
+  const s = paras.s, d = new Date(s.t);
+  const kello = new Intl.DateTimeFormat("fi-FI", {timeZone: tutka.paikka && tutka.paikka.tz || undefined, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"}).format(d);
+  L.popup({closeButton: false, autoPan: false, offset: [0, -6]}).setLatLng([s.lat, s.lon])
+    .setContent(`<b>${s.maa ? "Maasalama" : "Pilvisalama"}</b><br>klo ${esc(kello)}`
+      + (Number.isFinite(s.virta) ? `<br>huippuvirta ${String(Math.abs(s.virta)).replace(".", ",")} kA` : ""))
+    .openOn(tutka.kartta);
+}
+function paivitaSalamaselite() {
+  const n = tutka.salamat.filter(s => s.t >= tutka.ajat[0]).length;
+  $("salamaluku").textContent = n ? `${n} salamaa 3 tunnin aikana` : "Ei salamia 3 tunnin aikana";
+}
+function salamaIkoni(vari, pieni = false) {
+  const pisteet = SALAMA_MUOTO.map(([a, b]) => `${(7 + a * 16).toFixed(1)},${(8 + b * 16).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 14 16" style="${pieni ? "transform:scale(.75)" : ""}"><polygon points="${pisteet}" fill="${vari}" stroke="#3a2a00" stroke-width="1" stroke-linejoin="round"/></svg>`;
 }
 
 function toista(paalle) {
@@ -845,6 +975,7 @@ function toista(paalle) {
   $("toista").title = paalle ? "Pysäytä animaatio" : "Toista animaatio";
   $("toista").setAttribute("aria-label", $("toista").title);
   if (!paalle) return;
+  if (tutka.kartta) tutka.kartta.closePopup();
   if (tutka.i === tutka.ajat.length - 1) naytaKehys(0);
   tutka.tauko = 0;
   tutka.ajastin = setInterval(() => {
@@ -871,7 +1002,7 @@ async function paivitaAjat(pakota = false) {
     const viim = Date.parse(d.getAttribute("default") || d.textContent.trim().split(",").pop().split("/")[1]);
     if (!Number.isFinite(viim)) throw new Error("aikatieto ei kelpaa");
     tutka.haettu = Date.now();
-    if (tutka.ajat.length && tutka.ajat[tutka.ajat.length - 1] === viim) return naytaKehys(tutka.i);
+    if (tutka.ajat.length && tutka.ajat[tutka.ajat.length - 1] === viim) { haeSalamat(pakota); return naytaKehys(tutka.i); }
     const lopussa = !tutka.ajat.length || tutka.i === tutka.ajat.length - 1, ennen = tutka.ajat[tutka.i];
     tutka.ajat = [];
     for (let t = viim - TUTKA_HISTORIA; t <= viim; t += TUTKA_VALI) tutka.ajat.push(t);
@@ -881,6 +1012,7 @@ async function paivitaAjat(pakota = false) {
     naytaKehys(lopussa ? tutka.ajat.length - 1 : Math.max(0, tutka.ajat.indexOf(ennen)));
     paivitaMaski();
     esilataa();
+    haeSalamat(true);
   } catch (e) {
     tutkaTila("Tutkatietoja ei saatu: " + e.message, true);
   }
@@ -922,11 +1054,14 @@ function piirraTutkaselite() {
   $("tutkaselite").innerHTML = `<div class="palkki" style="background:linear-gradient(90deg,${liuku})"></div><div class="arvot">`
     + TUTKA_VARIT.map(([v], i) => nayta.includes(v) ? `<span style="left:${kohta(i)}">${String(v).replace(".", ",")}${v === 100 ? " mm/h" : ""}</span>` : "").join("")
     + `</div>`;
+  $("salamaselite").innerHTML = `<span>Salamat:</span>`
+    + SALAMA_VARIT.map(([, c, t]) => `<span>${salamaIkoni(c)}${t}</span>`).join("")
+    + `<span>${salamaIkoni("#FFE14D", true)}pilvisalama</span><span id="salamaluku"></span>`;
 }
 $("v-ennuste").addEventListener("click", () => vaihdaValilehti("ennuste"));
 $("v-tutka").addEventListener("click", () => vaihdaValilehti("tutka"));
 $("toista").addEventListener("click", () => toista(!tutka.soi));
-$("aikaliuku").addEventListener("input", e => { toista(false); naytaKehys(+e.target.value); });
+$("aikaliuku").addEventListener("input", e => { toista(false); if (tutka.kartta) tutka.kartta.closePopup(); naytaKehys(+e.target.value); });
 setInterval(() => { if (valilehti === "tutka" && !document.hidden && tutka.kartta) paivitaAjat(true); }, 5 * 60e3);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) toista(false);
@@ -934,6 +1069,138 @@ document.addEventListener("visibilitychange", () => {
 });
 piirraTutkaselite();
 toista(false);
+
+/* ---------- Suosikit ---------- */
+// Suosikit tallennetaan selaimeen: [{nimi, lat, lon, tz, otsikko}]. Otsikko on napissa näkyvä teksti.
+const SUOSIKIT = "saaikkuna-suosikit";
+const PITKA_PAINALLUS = 550, RAAHAUS_RAJA = 8;
+let suosikit = [];
+try { suosikit = JSON.parse(localStorage.getItem(SUOSIKIT)) || []; } catch {}
+const samaPaikka = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lon - b.lon) < 1e-4;
+const oletusOtsikko = nimi => nimi.replace(/\s*\(.*\)\s*$/, "").split(",")[0].trim() || nimi;
+function tallennaSuosikit() { try { localStorage.setItem(SUOSIKIT, JSON.stringify(suosikit)); } catch {} }
+function paivitaSuosikit() {
+  const p = tila.valittu;
+  const kentassa = p && kentta.value.trim() === p.nimi;
+  const on = kentassa && suosikit.some(s => samaPaikka(s, p));
+  $("tahti").hidden = !kentassa;
+  $("tahti").setAttribute("aria-pressed", String(!!on));
+  $("tahti").title = on ? "Poista suosikeista" : "Lisää suosikiksi";
+  $("tahti").setAttribute("aria-label", $("tahti").title);
+  $("tahti").querySelector("path").setAttribute("fill", on ? "currentColor" : "none");
+  $("tyhjenna").hidden = !kentta.value;
+  if (muokattava) return;  // nimen muokkausta ei keskeytetä
+  const r = $("suosikit");
+  r.hidden = !suosikit.length;
+  r.innerHTML = suosikit.map((s, i) =>
+    `<button type="button" class="suosikki${samaPaikka(s, p) ? " valittu" : ""}" data-i="${i}" title="${esc(s.nimi)}">${esc(s.otsikko)}</button>`).join("");
+}
+$("tahti").addEventListener("click", () => {
+  const p = tila.valittu;
+  if (!p) return;
+  const i = suosikit.findIndex(s => samaPaikka(s, p));
+  if (i >= 0) suosikit.splice(i, 1);
+  else suosikit.push({nimi: p.nimi, lat: p.lat, lon: p.lon, tz: p.tz, otsikko: oletusOtsikko(p.nimi)});
+  tallennaSuosikit();
+  paivitaSuosikit();
+});
+$("tyhjenna").addEventListener("click", () => {
+  kentta.value = "";
+  ehdNro++;
+  suljeLista();
+  paivitaSuosikit();
+  kentta.focus();
+});
+kentta.addEventListener("input", paivitaSuosikit);
+
+// Napin painallus valitsee paikan, pitkä painallus avaa nimen muokkauksen ja raahaus järjestää.
+let painallus = null, muokattava = null;
+function valitseSuosikki(i) {
+  const s = suosikit[i];
+  if (!s) return;
+  ehdNro++;
+  suljeLista();
+  tila.auki.clear();
+  kentta.value = s.nimi;
+  lataa({nimi: s.nimi, lat: s.lat, lon: s.lon, tz: s.tz});
+}
+function muokkaaOtsikkoa(nappi) {
+  const i = +nappi.dataset.i, s = suosikit[i];
+  muokattava = nappi;
+  nappi.innerHTML = `<input type="text" maxlength="40" enterkeyhint="done" aria-label="Suosikin nimi">`;
+  const k = nappi.querySelector("input");
+  k.value = s.otsikko;
+  k.focus();
+  k.select();
+  let valmis = false;
+  const lopeta = tallenna => {
+    if (valmis) return;
+    valmis = true;
+    if (tallenna) { s.otsikko = k.value.trim() || oletusOtsikko(s.nimi); tallennaSuosikit(); }
+    muokattava = null;
+    paivitaSuosikit();
+  };
+  k.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); lopeta(true); }
+    else if (e.key === "Escape") lopeta(false);
+    e.stopPropagation();
+  });
+  k.addEventListener("blur", () => lopeta(true));
+  k.addEventListener("click", e => e.stopPropagation());
+  k.addEventListener("pointerdown", e => e.stopPropagation());
+}
+const suosikkiRivi = $("suosikit");
+suosikkiRivi.addEventListener("contextmenu", e => { if (e.target.closest(".suosikki")) e.preventDefault(); });
+suosikkiRivi.addEventListener("pointerdown", e => {
+  const nappi = e.target.closest(".suosikki");
+  if (!nappi || muokattava || e.button > 0) return;
+  const r = nappi.getBoundingClientRect();
+  painallus = {nappi, x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, id: e.pointerId, raahaus: false, pitka: false};
+  painallus.ajastin = setTimeout(() => {
+    if (!painallus || painallus.raahaus) return;
+    painallus.pitka = true;
+    if (navigator.vibrate) navigator.vibrate(15);
+    muokkaaOtsikkoa(nappi);
+  }, PITKA_PAINALLUS);
+});
+suosikkiRivi.addEventListener("pointermove", e => {
+  const p = painallus;
+  if (!p || p.pitka || e.pointerId !== p.id) return;
+  if (!p.raahaus) {
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < RAAHAUS_RAJA) return;
+    clearTimeout(p.ajastin);
+    p.raahaus = true;
+    p.nappi.classList.add("raahataan");
+    try { p.nappi.setPointerCapture(e.pointerId); } catch {}
+  }
+  // Napin paikka järjestyksessä: sen napin kohdalle, jonka päällä osoitin on
+  const kohde = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains("suosikki") && x !== p.nappi);
+  if (kohde) {
+    const r = kohde.getBoundingClientRect();
+    kohde.parentNode.insertBefore(p.nappi, e.clientX < r.left + r.width / 2 ? kohde : kohde.nextSibling);
+  }
+  p.nappi.style.transform = "";
+  const r = p.nappi.getBoundingClientRect();
+  p.nappi.style.transform = `translate(${e.clientX - p.ox - r.left}px,${e.clientY - p.oy - r.top}px)`;
+});
+function paataPainallus(e, peruttu = false) {
+  const p = painallus;
+  if (!p || e.pointerId !== p.id) return;
+  painallus = null;
+  clearTimeout(p.ajastin);
+  if (p.raahaus) {
+    const jarjestys = [...suosikkiRivi.querySelectorAll(".suosikki")].map(n => suosikit[+n.dataset.i]);
+    suosikit = jarjestys;
+    tallennaSuosikit();
+    paivitaSuosikit();
+  } else if (!p.pitka && !peruttu) {
+    valitseSuosikki(+p.nappi.dataset.i);
+  }
+}
+suosikkiRivi.addEventListener("pointerup", e => paataPainallus(e));
+suosikkiRivi.addEventListener("pointercancel", e => paataPainallus(e, true));
+// Näppäimistöllä nappi valitaan Enterillä tai välilyönnillä (osoitinpainallus hoidetaan yllä).
+suosikkiRivi.addEventListener("click", e => { if (e.detail === 0) { const n = e.target.closest(".suosikki"); if (n && !muokattava) valitseSuosikki(+n.dataset.i); } });
 
 /* ---------- Käynnistys ---------- */
 // Taustaskripti tekee sivusta asennettavan sovelluksen (ei toimi paikallisesta tiedostosta).
