@@ -39,6 +39,7 @@ button svg{width:20px;height:20px}
 #ehd li.tyhja{color:var(--mu);cursor:default;background:none}
 #tila{font-size:13px;color:var(--mu);margin:8px 2px 10px;min-height:19px}
 #tila.virhe{color:#a00}
+body.tutkalla #tila.ennustetieto{visibility:hidden;min-height:0;height:0;margin:0 0 10px}
 .taulu{border:1px solid var(--line);border-radius:8px;overflow:hidden}
 table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px;font-variant-numeric:tabular-nums}
 th{position:sticky;top:0;z-index:5;background:#f3f4f6;font-size:12px;font-weight:600;color:#333;padding:5px 2px;text-align:center;border-bottom:1px solid #c5cbd2}
@@ -67,6 +68,26 @@ tr.tiedot .e{color:var(--ero)}
 footer{font-size:12px;color:var(--mu);margin:14px 2px 0;line-height:1.5}
 footer a{color:var(--acc)}
 .tyhjataulu{padding:40px 16px;text-align:center;color:var(--mu)}
+.valilehdet{display:flex;margin:10px 0 0;border-bottom:1.5px solid var(--line)}
+.valilehdet button{height:42px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:0 18px;margin-bottom:-1.5px;font-weight:600;color:var(--mu)}
+.valilehdet button:hover{background:#f4f6f8;color:var(--ink)}
+.valilehdet button[aria-selected="true"]{color:var(--acc);border-bottom-color:var(--acc)}
+[hidden]{display:none!important}
+#kartta{height:min(68vh,600px);height:clamp(300px,calc(100dvh - 290px),640px);border:1px solid var(--line);border-radius:8px;background:#eceef0;z-index:0}
+#kartta .leaflet-control-attribution{font-size:10px}
+.tutkaohjain{display:flex;align-items:center;gap:10px;margin:10px 0 0}
+.tutkaohjain button{width:48px;justify-content:center;padding:0;flex:none}
+.tutkaohjain button svg{width:22px;height:22px}
+#aikaliuku{flex:1;height:44px;margin:0;accent-color:var(--acc);cursor:pointer}
+#tutka-aika{flex:none;min-width:7.4em;text-align:right;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.25}
+#tutka-aika small{display:block;font-size:12px;color:var(--mu)}
+.tutkaselite{margin:12px 2px 0;font-size:12px;color:var(--mu)}
+.tutkaselite .palkki{height:10px;border-radius:3px;border:1px solid #c5cbd2}
+.tutkaselite .arvot{position:relative;height:16px;margin-top:2px}
+.tutkaselite .arvot span{position:absolute;transform:translateX(-50%)}
+.tutkaselite .arvot span:last-child{transform:translateX(-100%)}
+#tutkatila{font-size:13px;color:var(--mu);margin:6px 2px 0;min-height:19px}
+#tutkatila.virhe{color:#a00}
 @media(max-width:420px){table{font-size:13px}th{font-size:11px}td{padding:0 1px}td.tuuli span{min-width:0}td.tuuli svg{width:17px;height:17px;margin-left:1px}td svg.ik{width:26px;height:26px}.nappiteksti{display:none}}
 </style>
 </head>
@@ -79,7 +100,24 @@ footer a{color:var(--acc)}
     <button type="button" id="paivita" title="Päivitä"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="nappiteksti">Päivitä</span></button>
     <ul id="ehd" role="listbox" hidden></ul>
   </form>
+  <div class="valilehdet" role="tablist">
+    <button type="button" role="tab" id="v-ennuste" aria-selected="true" aria-controls="ennustenakyma">Ennuste</button>
+    <button type="button" role="tab" id="v-tutka" aria-selected="false" aria-controls="tutkanakyma">Tutka</button>
+  </div>
   <div id="tila">Haetaan…</div>
+  <section id="tutkanakyma" role="tabpanel" aria-labelledby="v-tutka" hidden>
+    <div id="kartta"></div>
+    <div class="tutkaohjain">
+      <button type="button" id="toista" title="Toista animaatio" aria-label="Toista animaatio"></button>
+      <input type="range" id="aikaliuku" min="0" max="36" step="1" value="36" aria-label="Tutkakuvan aika">
+      <div id="tutka-aika" aria-live="polite">–</div>
+    </div>
+    <div id="tutkatila"></div>
+    <div class="tutkaselite" id="tutkaselite"></div>
+    <p class="huom" id="tutkahuom" hidden></p>
+    <footer>Sadetutka: <a href="https://www.ilmatieteenlaitos.fi/avoin-data">Ilmatieteenlaitos</a> (CC BY 4.0), sateen intensiteetti (mm/h) viimeiseltä 3 tunnilta 5 minuutin välein. Ilmatieteenlaitoksen avoimessa datassa ei ole tutkaennustetta. Taustakartta: © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-tekijät.</footer>
+  </section>
+  <section id="ennustenakyma" role="tabpanel" aria-labelledby="v-ennuste">
   <div class="taulu">
     <table>
       <colgroup><col style="width:12%"><col style="width:8%"><col style="width:10.5%"><col style="width:15%"><col style="width:10.5%"><col style="width:8%"><col style="width:10.5%"><col style="width:15%"><col style="width:10.5%"></colgroup>
@@ -100,6 +138,7 @@ footer a{color:var(--acc)}
     <span>Napauta riviä nähdäksesi tiedot.</span>
   </div>
   <footer>Lähteet: <a href="https://www.ilmatieteenlaitos.fi/avoin-data">Ilmatieteenlaitos</a> ja <a href="https://www.yr.no/">Yr / MET Norway</a> (CC BY 4.0). Paikkahaku: <a href="https://open-meteo.com/">Open-Meteo</a>. Tuulinuoli osoittaa sinne, minne tuuli puhaltaa.</footer>
+  </section>
 </div>
 <script>
 {
@@ -479,9 +518,12 @@ function piirra() {
 
 /* ---------- Haku ja tila ---------- */
 let hakuNro = 0;
-function naytaTila(teksti, virhe = false) { $("tila").textContent = teksti; $("tila").className = virhe ? "virhe" : ""; }
+// Ennusteen yhteenveto näytetään vain ennustevälilehdellä; haun tila ja virheet molemmilla.
+function naytaTila(teksti, virhe = false, ennustetieto = false) { $("tila").textContent = teksti; $("tila").className = virhe ? "virhe" : ennustetieto ? "ennustetieto" : ""; }
 async function lataa(paikka) {
   const nro = ++hakuNro;
+  tila.valittu = paikka;
+  tutkaPaikka(paikka);
   $("paivita").disabled = true;
   naytaTila("Haetaan ennusteita…");
   const [f, y] = await Promise.allSettled([haeFmi(paikka), haeYr(paikka)]);
@@ -516,7 +558,7 @@ async function lataa(paikka) {
   const fl = loppuPaiva("f"), yl = loppuPaiva("y");
   if (fl || yl) t += ` · ennuste asti: ${[fl && "IL " + fl, yl && "Yr " + yl].filter(Boolean).join(", ")}`;
   if (erojaYht) t += ` · ${erojaYht} selvää eroa`;
-  naytaTila(virheet.length ? virheet.join(" · ") : t, virheet.length > 0);
+  naytaTila(virheet.length ? virheet.join(" · ") : t, virheet.length > 0, !virheet.length);
 }
 async function haeTekstilla(teksti) {
   if (!teksti.trim()) return;
@@ -613,11 +655,294 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && tila.paikka && Date.now() - (tila.ladattu || 0) > 30 * 60e3) lataa(tila.paikka);
 });
 
+/* ---------- Tutka ---------- */
+// Ilmatieteenlaitoksen tutkakomposiitti (sateen intensiteetti mm/h) haetaan WMS-kuvina
+// juuri näkyvälle kartta-alueelle, yksi kuva kutakin aikaa kohti.
+const TUTKA_WMS = "https://openwms.fmi.fi/geoserver/Radar/wms";
+const TUTKA_KERROS = "Radar:radar_finland_cappi_rate";
+const TUTKA_AJAT = "https://openwms.fmi.fi/geoserver/Radar/radar_finland_cappi_rate/wms?service=WMS&version=1.3.0&request=GetCapabilities";
+const TUTKA_HISTORIA = 3 * TUNTI, TUTKA_VALI = 5 * 60e3, TUTKA_SADE = 75e3;
+const TUTKA_TAHTI = 350, TUTKA_TAUKO = 5;  // animaation askel (ms) ja pysähdys uusimpaan kuvaan (askelia)
+const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
+const VALILEHTI = "saaikkuna-valilehti";
+// Alue, jolle karttaa voi vierittää: tutkakomposiitin alue (15,3–42,7° E, 57,1–70,8° N) väljästi.
+const TUTKA_ALUE = [[56.3, 12.5], [71.6, 40]];
+// Alue, jolta tutkadataa on (tutkien kattavuus); kauimmaisessa loitonnuksessa se mahtuu kokonaan näkyviin.
+const TUTKA_KATTAVUUS = [[57.8, 17.2], [71.0, 34.8]];
+// Kattavuusmaski: tutkan ulkopuoliset alueet ovat datassa negatiivisia (alle −0,5); ne läpinäkyviksi, muu peittäväksi.
+const TUTKA_MASKI_SLD = `<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld"><NamedLayer><Name>Radar:radar_finland_cappi_rate</Name><UserStyle><FeatureTypeStyle><Rule><RasterSymbolizer><ColorMap type="intervals"><ColorMapEntry color="#000000" quantity="-0.5" opacity="0"/><ColorMapEntry color="#000000" quantity="1000000" opacity="1"/></ColorMap></RasterSymbolizer></Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>`;
+const TUTKA_VARJO = "rgba(38,44,52,.42)";
+// Ilmatieteenlaitoksen väriasteikko (GetLegendGraphic): [mm/h, väri]
+const TUTKA_VARIT = [[0.01,"#E5D3F7"],[0.05,"#CDBFF4"],[0.1,"#B1AFF2"],[0.5,"#97A6F0"],[1,"#82ACEF"],[2.5,"#6CBCEE"],[5,"#56D4ED"],[7.5,"#5BEDD2"],[10,"#D6ED40"],[15,"#E8D318"],[20,"#DCAF0D"],[25,"#C9880A"],[30,"#B66507"],[40,"#A24605"],[65,"#8D2C03"],[100,"#781501"]];
+const IKONI_TOISTA = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+const IKONI_TAUKO = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>`;
+
+const tutka = {kartta: null, merkki: null, peite: null, paikka: null, ajat: [], i: 0, kuvat: new Map(),
+  nakyma: null, soi: false, ajastin: null, tauko: 0, haettu: 0};
+let valilehti = "ennuste", leafletLupaus = null;
+
+function lisaaPaahan(tagi, ominaisuudet) {
+  return new Promise((ok, virhe) => {
+    const e = Object.assign(document.createElement(tagi), ominaisuudet);
+    e.onload = ok;
+    e.onerror = () => virhe(new Error("Karttakirjasto ei latautunut. Tarkista verkkoyhteys."));
+    document.head.append(e);
+  });
+}
+// Karttakirjasto ladataan vasta, kun tutkavälilehti avataan ensimmäisen kerran.
+function lataaLeaflet() {
+  if (!leafletLupaus) leafletLupaus = Promise.all([
+    lisaaPaahan("link", {rel: "stylesheet", href: LEAFLET + "leaflet.min.css", crossOrigin: "anonymous",
+      integrity: "sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb"}),
+    lisaaPaahan("script", {src: LEAFLET + "leaflet.min.js", crossOrigin: "anonymous",
+      integrity: "sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO"}),
+  ]).catch(e => { leafletLupaus = null; throw e; });
+  return leafletLupaus;
+}
+function tutkaTila(teksti, virhe = false) { $("tutkatila").textContent = teksti; $("tutkatila").className = virhe ? "virhe" : ""; }
+
+function luoKartta() {
+  const k = tutka.kartta = L.map("kartta", {zoomSnap: 0.25, minZoom: 3, maxZoom: 12,
+    maxBounds: TUTKA_ALUE, maxBoundsViscosity: 1});
+  k.createPane("maski").style.zIndex = 390;  // taustakartan päällä, tutkakuvan alla
+  k.attributionControl.setPrefix(false);
+  // Vaalean harmaa taustakartta, jotta tutkan värit erottuvat; paikannimet omana tasonaan tutkakuvan päällä.
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_";
+  L.tileLayer(esri + "Base/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16,
+    attribution: 'Kartta © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © OpenStreetMap'}).addTo(k);
+  k.createPane("nimet");
+  Object.assign(k.getPane("nimet").style, {zIndex: 450, pointerEvents: "none"});
+  L.tileLayer(esri + "Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, pane: "nimet"}).addTo(k);
+  k.on("moveend", nakymaMuuttui);
+  k.on("resize", rajaaZoom);
+  rajaaZoom();
+}
+// Kauimmaisessa loitonnuksessa koko tutkan kattama alue mahtuu yhteen näkymään, mutta ei loitommas.
+function rajaaZoom() {
+  const k = tutka.kartta;
+  k.setMinZoom(Math.max(3, Math.floor(k.getBoundsZoom(TUTKA_KATTAVUUS, false) * 4) / 4));
+}
+function keskita(p) {
+  const k = tutka.kartta, ll = L.latLng(p.lat, p.lon);
+  tutka.paikka = p;
+  if (!tutka.merkki) {
+    tutka.merkki = L.circleMarker(ll, {pane: "markerPane", radius: 7, weight: 3, color: "#fff", fillColor: "#E0201B", fillOpacity: 1}).addTo(k);
+    tutka.rengas = L.circleMarker(ll, {pane: "markerPane", radius: 10, weight: 1.5, color: "#111418", fill: false, interactive: false}).addTo(k);
+  }
+  tutka.merkki.setLatLng(ll).unbindTooltip().bindTooltip(esc(p.nimi), {direction: "top", offset: [0, -8]});
+  tutka.rengas.setLatLng(ll);
+  // Noin 75 km säde valitun paikan ympäriltä
+  k.fitBounds(ll.toBounds(2 * TUTKA_SADE), {animate: false});
+  const kattaa = p.lat >= 58.5 && p.lat <= 70.5 && p.lon >= 18.5 && p.lon <= 32.5;
+  $("tutkahuom").hidden = kattaa;
+  $("tutkahuom").textContent = "Valittu paikka on Suomen säätutkien kattavuusalueen ulkopuolella, joten sitä ympäröivää sadetta ei näy kartalla.";
+}
+
+// Kuvat pyydetään hieman näkyvää aluetta suurempina, jotta pieni siirto ei jätä reunoja tyhjiksi.
+function nakymaMuuttui() {
+  const k = tutka.kartta, crs = L.CRS.EPSG3857, r = k.getBounds();
+  const a = crs.project(r.getSouthWest()), b = crs.project(r.getNorthEast());
+  const vx = (b.x - a.x) * 0.15, vy = (b.y - a.y) * 0.15;
+  const min = L.point(a.x - vx, a.y - vy), max = L.point(b.x + vx, b.y + vy);
+  const koko = k.getSize(), s = 1.3 * Math.min(window.devicePixelRatio || 1, 2);
+  let w = koko.x * s, h = koko.y * s;
+  const yli = Math.max(w, h) / 2048;
+  if (yli > 1) { w /= yli; h /= yli; }
+  tutka.nakyma = {
+    bbox: [min.x, min.y, max.x, max.y].map(v => v.toFixed(0)).join(","),
+    w: Math.round(w), h: Math.round(h),
+    rajat: L.latLngBounds(crs.unproject(min), crs.unproject(max)),
+  };
+  tutka.kuvat.clear();
+  paivitaMaski();
+  esilataa();
+  naytaKehys(tutka.i);
+}
+// Alueet, joilta tutkadataa ei ole, tummennetaan: koko kuva varjoon ja tutkan kattama alue leikataan pois.
+function paivitaMaski() {
+  const n = tutka.nakyma;
+  if (!n || !tutka.ajat.length) return;
+  const url = tutkaOsoite(tutka.ajat[tutka.ajat.length - 1]).replace("&styles=", "") + "&sld_body=" + encodeURIComponent(TUTKA_MASKI_SLD);
+  if (tutka.maskiUrl === url) return;
+  tutka.maskiUrl = url;
+  const im = new Image();
+  im.crossOrigin = "anonymous";
+  im.onload = () => {
+    if (tutka.maskiUrl !== url) return;
+    const c = document.createElement("canvas");
+    c.width = n.w; c.height = n.h;
+    const g = c.getContext("2d");
+    g.fillStyle = TUTKA_VARJO;
+    g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = "destination-out";
+    g.drawImage(im, 0, 0, c.width, c.height);
+    const kuva = c.toDataURL("image/png");
+    if (!tutka.maski) tutka.maski = L.imageOverlay(kuva, n.rajat, {pane: "maski", interactive: false}).addTo(tutka.kartta);
+    else { tutka.maski.setUrl(kuva); tutka.maski.setBounds(n.rajat); }
+  };
+  im.src = url;
+}
+function tutkaOsoite(t) {
+  const n = tutka.nakyma;
+  return `${TUTKA_WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${TUTKA_KERROS}&styles=&format=image/png&transparent=true`
+    + `&crs=EPSG:3857&bbox=${n.bbox}&width=${n.w}&height=${n.h}&time=${new Date(t).toISOString()}`;
+}
+function tutkaKuva(t) {
+  const url = tutkaOsoite(t);
+  let im = tutka.kuvat.get(url);
+  if (!im) {
+    im = new Image();
+    im.onload = () => { im.valmis = true; if (url === nykyOsoite()) asetaPeite(url); latausTila(); };
+    im.onerror = () => { im.virhe = true; latausTila(); };
+    im.src = url;
+    tutka.kuvat.set(url, im);
+  }
+  return [url, im];
+}
+function nykyOsoite() { return tutka.nakyma && tutka.ajat.length ? tutkaOsoite(tutka.ajat[tutka.i]) : null; }
+// Ensin näkyvä kuva, sitten muut uusimmasta vanhimpaan.
+function esilataa() {
+  if (!tutka.nakyma || !tutka.ajat.length) return;
+  tutkaKuva(tutka.ajat[tutka.i]);
+  for (let j = tutka.ajat.length - 1; j >= 0; j--) tutkaKuva(tutka.ajat[j]);
+  latausTila();
+}
+function latausTila() {
+  const kaikki = [...tutka.kuvat.values()], valmiit = kaikki.filter(x => x.valmis).length, virheet = kaikki.filter(x => x.virhe).length;
+  if (!kaikki.length) return;
+  if (virheet === kaikki.length) tutkaTila("Tutkakuvia ei saatu ladattua.", true);
+  else if (valmiit + virheet < kaikki.length) tutkaTila(`Ladataan tutkakuvia ${valmiit}/${kaikki.length}…`);
+  else tutkaTila(virheet ? `${virheet} tutkakuvaa puuttuu.` : "");
+}
+function asetaPeite(url) {
+  const rajat = tutka.nakyma.rajat;
+  if (!tutka.peite) {
+    tutka.peite = L.imageOverlay(url, rajat, {opacity: 0.75,
+      attribution: 'Tutka © <a href="https://www.ilmatieteenlaitos.fi/avoin-data">Ilmatieteenlaitos</a>'}).addTo(tutka.kartta);
+  } else {
+    tutka.peite.setUrl(url);
+    tutka.peite.setBounds(rajat);
+  }
+}
+function naytaKehys(i) {
+  if (!tutka.ajat.length) return;
+  tutka.i = Math.max(0, Math.min(tutka.ajat.length - 1, i));
+  const t = tutka.ajat[tutka.i];
+  $("aikaliuku").value = tutka.i;
+  const o = osat(new Date(t), tutka.paikka && tutka.paikka.tz || undefined);
+  const sitten = Math.round((Date.now() - t) / 60e3);
+  const ika = tutka.i === tutka.ajat.length - 1 ? `uusin, ${sitten} min sitten` : sitten < 60 ? `${sitten} min sitten` : `${Math.floor(sitten / 60)} h ${sitten % 60} min sitten`;
+  $("tutka-aika").innerHTML = `klo ${esc(o.hour)}.${esc(o.minute)}<small>${ika}</small>`;
+  if (!tutka.nakyma) return;
+  const [url, im] = tutkaKuva(t);
+  if (im.valmis) asetaPeite(url);  // muuten kuva asetetaan, kun se on latautunut
+}
+
+function toista(paalle) {
+  tutka.soi = paalle;
+  clearInterval(tutka.ajastin);
+  $("toista").innerHTML = paalle ? IKONI_TAUKO : IKONI_TOISTA;
+  $("toista").title = paalle ? "Pysäytä animaatio" : "Toista animaatio";
+  $("toista").setAttribute("aria-label", $("toista").title);
+  if (!paalle) return;
+  if (tutka.i === tutka.ajat.length - 1) naytaKehys(0);
+  tutka.tauko = 0;
+  tutka.ajastin = setInterval(() => {
+    if (tutka.tauko > 0) { tutka.tauko--; return; }
+    const viim = tutka.ajat.length - 1, j = tutka.i >= viim ? 0 : tutka.i + 1;
+    if (tutka.nakyma) {
+      const [, im] = tutkaKuva(tutka.ajat[j]);
+      if (!im.valmis && !im.virhe) return;  // odotetaan, että seuraava kuva on ladattu
+    }
+    naytaKehys(j);
+    if (j === viim) tutka.tauko = TUTKA_TAUKO;
+  }, TUTKA_TAHTI);
+}
+
+// Uusimman tutkakuvan aika luetaan tason tiedoista; siitä taaksepäin 3 tuntia 5 minuutin välein.
+async function paivitaAjat(pakota = false) {
+  if (!pakota && tutka.ajat.length && Date.now() - tutka.haettu < 60e3) return;
+  try {
+    const v = await fetch(TUTKA_AJAT, {cache: "no-store"});
+    if (!v.ok) throw new Error("HTTP " + v.status);
+    const xml = new DOMParser().parseFromString(await v.text(), "text/xml");
+    const d = [...xml.getElementsByTagName("Dimension")].find(x => x.getAttribute("name") === "time");
+    if (!d) throw new Error("aikatietoa ei löytynyt");
+    const viim = Date.parse(d.getAttribute("default") || d.textContent.trim().split(",").pop().split("/")[1]);
+    if (!Number.isFinite(viim)) throw new Error("aikatieto ei kelpaa");
+    tutka.haettu = Date.now();
+    if (tutka.ajat.length && tutka.ajat[tutka.ajat.length - 1] === viim) return naytaKehys(tutka.i);
+    const lopussa = !tutka.ajat.length || tutka.i === tutka.ajat.length - 1, ennen = tutka.ajat[tutka.i];
+    tutka.ajat = [];
+    for (let t = viim - TUTKA_HISTORIA; t <= viim; t += TUTKA_VALI) tutka.ajat.push(t);
+    $("aikaliuku").max = tutka.ajat.length - 1;
+    // Vanhentuneet kuvat pois välimuistista
+    for (const [url] of tutka.kuvat) if (!tutka.ajat.some(t => url.endsWith(new Date(t).toISOString()))) tutka.kuvat.delete(url);
+    naytaKehys(lopussa ? tutka.ajat.length - 1 : Math.max(0, tutka.ajat.indexOf(ennen)));
+    paivitaMaski();
+    esilataa();
+  } catch (e) {
+    tutkaTila("Tutkatietoja ei saatu: " + e.message, true);
+  }
+}
+
+async function avaaTutka() {
+  if (!tutka.kartta) tutkaTila("Ladataan karttaa…");
+  try { await lataaLeaflet(); } catch (e) { return tutkaTila(e.message, true); }
+  if (valilehti !== "tutka") return;
+  if (!tutka.kartta) { luoKartta(); tutkaTila(""); }
+  tutka.kartta.invalidateSize();
+  const p = tila.valittu || tila.paikka;
+  if (p) keskita(p);
+  paivitaAjat();
+}
+// Kutsutaan, kun paikka valitaan tai ennuste päivitetään.
+function tutkaPaikka(p) {
+  if (valilehti !== "tutka" || !tutka.kartta) return;
+  if (!tutka.paikka || tutka.paikka.lat !== p.lat || tutka.paikka.lon !== p.lon) keskita(p);
+  paivitaAjat(true);
+}
+function vaihdaValilehti(nimi, tallenna = true) {
+  valilehti = nimi;
+  document.body.classList.toggle("tutkalla", nimi === "tutka");
+  for (const [n, v, s] of [["ennuste", "v-ennuste", "ennustenakyma"], ["tutka", "v-tutka", "tutkanakyma"]]) {
+    $(v).setAttribute("aria-selected", String(n === nimi));
+    $(s).hidden = n !== nimi;
+  }
+  if (tallenna) {
+    try { localStorage.setItem(VALILEHTI, nimi); } catch {}
+    history.replaceState(null, "", nimi === "tutka" ? "#tutka" : location.pathname + location.search);
+  }
+  if (nimi === "tutka") avaaTutka(); else toista(false);
+}
+function piirraTutkaselite() {
+  const n = TUTKA_VARIT.length - 1, kohta = i => (i / n * 100).toFixed(2) + "%";
+  const liuku = TUTKA_VARIT.map(([, c], i) => `${c} ${kohta(i)}`).join(",");
+  const nayta = [0.1, 1, 5, 10, 20, 40, 100];
+  $("tutkaselite").innerHTML = `<div class="palkki" style="background:linear-gradient(90deg,${liuku})"></div><div class="arvot">`
+    + TUTKA_VARIT.map(([v], i) => nayta.includes(v) ? `<span style="left:${kohta(i)}">${String(v).replace(".", ",")}${v === 100 ? " mm/h" : ""}</span>` : "").join("")
+    + `</div>`;
+}
+$("v-ennuste").addEventListener("click", () => vaihdaValilehti("ennuste"));
+$("v-tutka").addEventListener("click", () => vaihdaValilehti("tutka"));
+$("toista").addEventListener("click", () => toista(!tutka.soi));
+$("aikaliuku").addEventListener("input", e => { toista(false); naytaKehys(+e.target.value); });
+setInterval(() => { if (valilehti === "tutka" && !document.hidden && tutka.kartta) paivitaAjat(true); }, 5 * 60e3);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) toista(false);
+  else if (valilehti === "tutka" && tutka.kartta) paivitaAjat();
+});
+piirraTutkaselite();
+toista(false);
+
 /* ---------- Käynnistys ---------- */
 // Taustaskripti tekee sivusta asennettavan sovelluksen (ei toimi paikallisesta tiedostosta).
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+let alkuValilehti = location.hash === "#tutka" ? "tutka" : null;
+try { if (!alkuValilehti) alkuValilehti = localStorage.getItem(VALILEHTI); } catch {}
+if (alkuValilehti === "tutka") vaihdaValilehti("tutka", false);
 let tallennettu = null;
 try { tallennettu = JSON.parse(localStorage.getItem(AVAIN)); } catch {}
 if (tallennettu && Number.isFinite(tallennettu.lat)) lataa(tallennettu);
