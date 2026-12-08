@@ -108,6 +108,7 @@ footer a{color:var(--acc)}
 .havainto b{font-size:20px;font-variant-numeric:tabular-nums}
 .havainto small{display:block;font-size:12px;color:var(--mu)}
 .havainto .pieni{font-size:12px;color:var(--mu);font-weight:400}
+.havainto .lumiarvo{display:block;font-size:20px;font-weight:600;margin-top:2px}
 .tuotekuva{display:block;width:100%;max-width:560px;height:auto;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:#f6f7f8}
 .otsikko2{font-size:15px;font-weight:600;margin:16px 2px 6px}
 .asemavalinta{font:inherit;font-size:14px;height:34px;border:1.5px solid #c5cbd2;border-radius:8px;background:#fff;padding:0 6px;color:var(--ink);max-width:100%}
@@ -1437,7 +1438,7 @@ async function haeLumi() {
     }
     const a = asemat[0], d = new Date(a.t);
     const arvo = a.arvo < 0 ? "Ei lunta" : `${Math.round(a.arvo)} cm`;
-    $("lumitieto").innerHTML = `<strong>${esc(a.nimi)}</strong> <span class="pieni">(${kmTeksti(a.km)} km, mitattu ${d.getUTCDate()}.${d.getUTCMonth() + 1}. aamulla)</span> ${arvo}`;
+    $("lumitieto").innerHTML = `<strong>${esc(a.nimi)}</strong> <span class="pieni">(${kmTeksti(a.km)} km, mitattu ${d.getUTCDate()}.${d.getUTCMonth() + 1}. aamulla)</span><span class="lumiarvo">${arvo}</span>`;
   } catch (e) {
     if (nro === lumiNro) $("lumitieto").textContent = "Lumensyvyyttä ei saatu: " + e.message;
   }
@@ -1521,9 +1522,8 @@ function piirraAvaruus() {
   const sarja = ((avaruus.data[k] || {}).dataSeries || []).filter(x => x[1] != null).sort((x, y) => x[0] - y[0]);
   const [, , k1, k2] = a;
   const km = p ? etaisyysKm(p.lat, p.lon, a[0], a[1]) : null;
-  const lahin = p && lahinMagnetometri(p)[0] === k;
   const viim = sarja[sarja.length - 1], tuore = viim && suomenAikaNyt() - viim[0] <= 40 * 60e3;
-  $("asematieto").textContent = [km != null ? `${kmTeksti(km)} km${lahin ? ", lähin magnetometri" : ""}` : null,
+  $("asematieto").textContent = [km != null ? `${kmTeksti(km)} km` : null,
     tuore ? `R-luku ${viim[1].toFixed(0)} klo ${kello(viim[0])}` : null, `kynnysarvot ${k1} ja ${k2}`].filter(Boolean).join(" · ");
   if (!tuore) {
     $("avaruustieto").innerHTML = `<b>Viimeisin mittaus puuttuu</b>`;
