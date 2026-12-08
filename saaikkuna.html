@@ -20,7 +20,7 @@
    LAYOUT haku ylhäällä, taulukko koko leveydeltä; sama järjestys kaikilla leveyksillä */
 :root{color-scheme:light;--bg:#fff;--ink:#111418;--mu:#5d6670;--line:#e1e4e8;--acc:#1F5FBF;--ero:#E0201B;--yo:#8E949B;--hamara:#CDD1D6}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink)}
+html,body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior-y:none}
 body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 .wrap{max-width:780px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 h1{font-size:22px;line-height:1.1;margin:4px 0 10px;letter-spacing:-.01em}
@@ -120,11 +120,38 @@ footer a{color:var(--acc)}
 .revontuliselite i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #tutkatila{font-size:13px;color:var(--mu);margin:6px 2px 0;min-height:19px}
 #tutkatila.virhe{color:#a00}
+.karttapaneeli{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;flex-direction:column;transform:translateY(-100%);transition:transform .28s ease;visibility:hidden}
+.karttapaneeli.auki{transform:none;visibility:visible}
+.karttapaneeli.vedetaan{transition:none;visibility:visible}
+.kp-otsikko{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.kp-otsikko h2{flex:1;font-size:17px;margin:0}
+.kp-otsikko button{width:44px;justify-content:center;padding:0;flex:none}
+#paikkakartta{flex:1;background:#eceef0;z-index:0}
+#paikkakartta .leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.45}
+#paikkakartta .leaflet-popup-content button{height:36px;margin-top:6px;font-size:14px;background:var(--acc);border-color:var(--acc);color:#fff}
+.kp-ala{padding:4px 12px max(6px,env(safe-area-inset-bottom));font-size:12px;color:var(--mu);border-top:1px solid var(--line);touch-action:none;text-align:center;line-height:1.4}
+.kp-kahva{width:44px;height:5px;border-radius:3px;background:#c5cbd2;margin:3px auto 5px}
+.hm,.sm{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;cursor:pointer;-webkit-user-select:none;user-select:none}
+.hm svg.ik{width:30px;height:30px;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff)}
+.hm .ei{width:7px;height:7px;border-radius:50%;background:#545F6B;border:1.5px solid #fff;margin:4px}
+.hm b,.sm b{font-size:12px;line-height:16px;padding:0 4px;border-radius:4px;border:1px solid #0003;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sm{transform:translate(-50%,calc(-100% - 7px));background:#fff;border:1.5px solid #E3A008;border-radius:8px;padding:2px 6px 3px;box-shadow:0 2px 8px #0003;z-index:1}
+.sm::after{content:"";position:absolute;bottom:-7px;left:50%;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#E3A008}
+.sm span{font-size:12px;font-weight:600;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.sm div{display:flex;align-items:center;gap:3px}
+.sm svg.ik{width:26px;height:26px}
+.sm.valittu{border-color:var(--ero)}.sm.valittu::after{border-top-color:var(--ero)}
+.paivitysilmaisin{position:fixed;left:50%;top:0;z-index:900;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0003;display:flex;align-items:center;justify-content:center;transform:translateY(-50px);color:var(--acc);pointer-events:none;transition:transform .2s}
+.paivitysilmaisin.vedetaan{transition:none}
+.paivitysilmaisin svg{width:22px;height:22px}
+.paivitysilmaisin.pyorii svg{animation:pyori .8s linear infinite}
+@keyframes pyori{to{transform:rotate(360deg)}}
 @media(max-width:420px){table{font-size:13px}th{font-size:11px}td{padding:0 1px}td.tuuli span{min-width:0}td.tuuli svg{width:17px;height:17px;margin-left:1px}td svg.ik{width:26px;height:26px}.nappiteksti{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="ylaosa" id="ylaosa">
   <h1>Sääikkuna</h1>
   <form class="haku" id="hakulomake" autocomplete="off">
     <div class="kentta">
@@ -133,10 +160,12 @@ footer a{color:var(--acc)}
       <button type="button" class="sisanappi" id="tyhjenna" title="Tyhjennä" aria-label="Tyhjennä hakukenttä" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <button type="button" id="sijainti" title="Oma sijainti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="nappiteksti">Sijainti</span></button>
+    <button type="button" id="karttanappi" title="Valitse paikka kartalta" aria-label="Valitse paikka kartalta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg><span class="nappiteksti">Kartta</span></button>
     <button type="button" id="paivita" title="Päivitä"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="nappiteksti">Päivitä</span></button>
     <ul id="ehd" role="listbox" hidden></ul>
   </form>
   <div class="suosikit" id="suosikit" hidden></div>
+  </div>
   <div class="valilehdet" role="tablist">
     <button type="button" role="tab" id="v-ennuste" aria-selected="true" aria-controls="ennustenakyma">Ennuste</button>
     <button type="button" role="tab" id="v-tutka" aria-selected="false" aria-controls="tutkanakyma">Tutka</button>
@@ -200,6 +229,13 @@ footer a{color:var(--acc)}
   </div>
   <footer>Lähteet: <a href="https://www.ilmatieteenlaitos.fi/avoin-data">Ilmatieteenlaitos</a> ja <a href="https://www.yr.no/">Yr / MET Norway</a> (CC BY 4.0). Paikkahaku: <a href="https://open-meteo.com/">Open-Meteo</a>. Tuulinuoli osoittaa sinne, minne tuuli puhaltaa.</footer>
   </section>
+</div>
+<div class="paivitysilmaisin" id="paivitysilmaisin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div>
+<div class="karttapaneeli" id="karttapaneeli" role="dialog" aria-modal="true" aria-labelledby="kp-otsikko" aria-hidden="true">
+  <div class="kp-otsikko"><h2 id="kp-otsikko">Valitse paikka kartalta</h2>
+    <button type="button" id="kp-sulje" title="Sulje" aria-label="Sulje kartta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="paikkakartta"></div>
+  <div class="kp-ala" id="kp-ala"><div class="kp-kahva"></div><span id="kp-tieto">Napauta karttaa valitaksesi paikan.</span></div>
 </div>
 <script>
 {
@@ -417,10 +453,10 @@ function rivi(t, kesto, p, lampo, tuuli, tuulesta, sade, saa, avain) {
   // Aurinko symbolissa vain valoisaksi merkityllä rivillä, muuten kuu.
   return {t, kesto, lampo, tuuli, tuulesta, suunta: tuulesta == null ? null : (tuulesta + 180) % 360, sade, saa, avain, yo: !!taivas && valo !== "paiva", valo};
 }
-async function fmiKysely(kysely, parametrit, p) {
+async function fmiKysely(kysely, parametrit, p, tunteja = HAKU_PAIVIA * 24) {
   const a = alkuhetki();
   const url = `${FMI_URL}?${new URLSearchParams({service: "WFS", version: "2.0.0", request: "getFeature", storedquery_id: kysely,
-    latlon: `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, parameters: parametrit, timestep: "60", starttime: iso(a), endtime: iso(a + HAKU_PAIVIA * 24 * TUNTI)})}`;
+    latlon: `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, parameters: parametrit, timestep: "60", starttime: iso(a), endtime: iso(a + tunteja * TUNTI)})}`;
   const r = await fetch(url);
   if (!r.ok) throw new Error("HTTP " + r.status);
   const xml = new DOMParser().parseFromString(await r.text(), "application/xml");
@@ -1714,6 +1750,349 @@ suosikkiRivi.addEventListener("pointerup", e => paataPainallus(e));
 suosikkiRivi.addEventListener("pointercancel", e => paataPainallus(e, true));
 // Näppäimistöllä nappi valitaan Enterillä tai välilyönnillä (osoitinpainallus hoidetaan yllä).
 suosikkiRivi.addEventListener("click", e => { if (e.detail === 0) { const n = e.target.closest(".suosikki"); if (n && !muokattava) valitseSuosikki(+n.dataset.i); } });
+
+/* ---------- Paikan valinta kartalta ja pyyhkäisyeleet ---------- */
+// Sivun ollessa ylälaidassa alaspäin pyyhkäisy paikka-alueen (otsikko, haku, suosikit) päältä avaa
+// koko näytön kartan, muualta se päivittää näkymän. Sivuttainen pyyhkäisy vaihtaa välilehteä.
+const HAVAINNOT = "fmi::observations::weather::multipointcoverage";
+const HAVAINTO_PARAM = ["t2m", "ws_10min", "wd_10min", "n_man", "wawa", "rh", "vis"];
+const SUOMI = [19, 59.5, 32, 70.2];
+const kp = {kartta: null, auki: false, historia: false, asemat: null, haettu: 0, saat: new Map(), nro: 0,
+  asemaKerros: null, suosikkiKerros: null, valittuMerkki: null, omaMerkki: null};
+const paneeli = $("karttapaneeli");
+
+// Havaintoaseman sää: säätila (wawa) ensisijaisesti, muuten pilvisyys (oktaa).
+function havaintoAvain(n, w, lampo) {
+  if (Number.isFinite(w)) {
+    w = Math.round(w);
+    const laji = lampo != null && lampo <= 0 ? "lumi" : lampo != null && lampo < 2 ? "ranta" : "vesi";
+    if (w >= 90 && w <= 96) return ["ukkonen", w >= 94 ? 2 : 1, false];
+    if (w === 89) return ["vesi", 2, true];
+    if (w >= 85 && w <= 87) return ["lumi", w - 84, true];
+    if (w >= 81 && w <= 84) return ["vesi", Math.min(w - 80, 3), true];
+    if (w === 80) return [laji, 1, true];
+    if (w >= 71 && w <= 73) return ["lumi", w - 70, false];
+    if (w >= 74 && w <= 76) return ["lumi", w - 73, false];
+    if (w === 70 || w === 77 || w === 78) return ["lumi", 1, false];
+    if (w === 67 || w === 68) return ["ranta", w - 66, false];
+    if (w >= 60 && w <= 66) return ["vesi", w === 60 ? 1 : (w - 61) % 3 + 1, false];
+    if (w >= 50 && w <= 58) return ["vesi", [53, 56, 58].includes(w) ? 2 : 1, false];
+    if (w >= 40 && w <= 48) return [w === 45 || w === 46 ? "lumi" : w >= 43 ? "vesi" : laji, w > 40 && w % 2 === 0 ? 3 : 1, false];
+    if (w >= 30 && w <= 35) return ["sumu", 0, false];
+  }
+  if (Number.isFinite(n)) {
+    n = Math.round(n);
+    return [n >= 9 ? "sumu" : n <= 1 ? "selkea" : n <= 3 ? "melkein" : n <= 6 ? "puoli" : "pilvi", 0, false];
+  }
+  return null;
+}
+function avainTeksti(a) {
+  if (!a) return "";
+  const [laji, m, kuuro] = a;
+  const perus = {selkea: "Selkeää", melkein: "Enimmäkseen selkeää", puoli: "Puolipilvistä", pilvi: "Pilvistä", sumu: "Sumua"}[laji];
+  if (perus) return perus;
+  if (laji === "ukkonen") return m >= 2 ? "Voimakasta ukkosta" : "Ukkosta";
+  if (kuuro) return ["Heikkoja ", "", "Voimakkaita "][m - 1] + {vesi: "sadekuuroja", lumi: "lumikuuroja", ranta: "räntäkuuroja"}[laji];
+  const t = ["Heikkoa ", "", "Voimakasta "][m - 1] + {vesi: "vesisadetta", lumi: "lumisadetta", ranta: "räntäsadetta"}[laji];
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+const lampoMerkki = t => { const v = lampovari(t); return `<b style="background:${v};color:${tekstivari(v)}">${String(Math.round(t)).replace("-", "−")}°</b>`; };
+const kelloAika = t => { const d = new Date(t); return `${d.getHours()}.${String(d.getMinutes()).padStart(2, "0")}`; };
+
+async function haeHavainnot() {
+  if (kp.asemat && Date.now() - kp.haettu < 10 * 60e3) return kp.asemat;
+  const a = Math.floor(Date.now() / 600e3) * 600e3 - 30 * 60e3;
+  const v = await fetch(`${FMI_URL}?service=WFS&version=2.0.0&request=getFeature&storedquery_id=${HAVAINNOT}`
+    + `&bbox=${SUOMI.join()}&parameters=${HAVAINTO_PARAM.join()}&starttime=${iso(a)}&timestep=10`);
+  if (!v.ok) throw new Error("HTTP " + v.status);
+  const xml = new DOMParser().parseFromString(await v.text(), "application/xml");
+  const avain = (la, lo) => la.toFixed(3) + "," + lo.toFixed(3);
+  const nimet = new Map();
+  for (const pt of xml.getElementsByTagNameNS("*", "Point")) {
+    const n = pt.getElementsByTagNameNS("*", "name")[0], ps = pt.getElementsByTagNameNS("*", "pos")[0];
+    if (!n || !ps) continue;
+    const [la, lo] = ps.textContent.trim().split(/\s+/).map(Number);
+    nimet.set(avain(la, lo), n.textContent.trim());
+  }
+  const teksti = nimi => (xml.getElementsByTagNameNS("*", nimi)[0] || {}).textContent || "";
+  const pos = teksti("positions").trim().split(/\s+/).map(Number);
+  const arvot = teksti("doubleOrNilReasonTupleList").trim().split(/\s+/).map(Number);
+  const N = HAVAINTO_PARAM.length, asemat = new Map();
+  for (let i = 0; 3 * i + 2 < pos.length; i++) {
+    const lat = pos[3 * i], lon = pos[3 * i + 1], t = pos[3 * i + 2] * 1000, k = avain(lat, lon);
+    const [lampo, tuuli, tuulesta, n, w, rh, nak] = arvot.slice(i * N, i * N + N);
+    if (!Number.isFinite(lampo) || (asemat.has(k) && asemat.get(k).t > t)) continue;
+    asemat.set(k, {nimi: nimet.get(k) || "Havaintoasema", lat, lon, t, lampo, tuuli, tuulesta, rh, nak, n, w});
+  }
+  if (!asemat.size) throw new Error("ei havaintoja");
+  kp.asemat = [...asemat.values()].map(s => {
+    s.avain = havaintoAvain(s.n, s.w, s.lampo);
+    const taivas = s.avain && (["selkea", "melkein", "puoli"].includes(s.avain[0]) || s.avain[2]);
+    s.svg = s.avain ? symboli(s.avain, !!taivas && auringonKorkeus(new Date(s.t), s.lat, s.lon) <= -0.833, kuunVaihe(s.t)) : "";
+    return s;
+  }).sort((x, y) => (y.svg ? 1 : 0) - (x.svg ? 1 : 0));  // harvennuksessa etusijalla asemat, joilla on säätila
+  kp.haettu = Date.now();
+  return kp.asemat;
+}
+function asemaMerkki(s) {
+  if (s.merkki) return s.merkki;
+  const icon = L.divIcon({className: "", iconSize: null, html: `<div class="hm">${s.svg || '<i class="ei"></i>'}${lampoMerkki(s.lampo)}</div>`});
+  s.merkki = L.marker([s.lat, s.lon], {icon, keyboard: false, title: s.nimi});
+  s.merkki.on("click", () => {
+    const rivit = [`<b>${esc(s.nimi)}</b> <span style="color:var(--mu)">klo ${kelloAika(s.t)}</span>`,
+      `${avainTeksti(s.avain) ? esc(avainTeksti(s.avain)) + ", " : ""}${luku(s.lampo)} °C`];
+    if (Number.isFinite(s.tuuli)) rivit.push(`Tuuli ${luku(s.tuuli)} m/s${Number.isFinite(s.tuulesta) && s.tuuli >= 0.5 ? " " + ILMANSUUNNAT[Math.round(s.tuulesta / 45) % 8] : ""}`);
+    const lisa = [Number.isFinite(s.rh) ? `kosteus ${Math.round(s.rh)} %` : "", Number.isFinite(s.nak) ? `näkyvyys ${kmTeksti(s.nak / 1000)} km` : ""].filter(Boolean);
+    if (lisa.length) rivit.push(lisa.join(", ").replace(/^./, c => c.toUpperCase()));
+    naytaValinta(L.latLng(s.lat, s.lon), rivit.join("<br>"), {nimi: s.nimi, lat: s.lat, lon: s.lon, tz: "Europe/Helsinki"});
+  });
+  return s.merkki;
+}
+// Asemamerkit harvennetaan niin, etteivät ne peitä toisiaan eivätkä suosikkeja.
+function harvenna() {
+  const k = kp.kartta;
+  if (!k || !kp.asemat || !kp.auki) return;
+  const b = k.getBounds().pad(0.1), varatut = [];
+  for (const s of suosikit) { const p = k.latLngToContainerPoint([s.lat, s.lon]); varatut.push([p.x, p.y - 24, 50, 32]); }
+  kp.asemaKerros.clearLayers();
+  for (const s of kp.asemat) {
+    if (!b.contains([s.lat, s.lon])) continue;
+    const p = k.latLngToContainerPoint([s.lat, s.lon]);
+    if (varatut.some(([x, y, dx, dy]) => Math.abs(x - p.x) < dx && Math.abs(y - p.y) < dy)) continue;
+    varatut.push([p.x, p.y, 40, 44]);
+    kp.asemaKerros.addLayer(asemaMerkki(s));
+  }
+}
+async function naytaHavainnot() {
+  try {
+    const a = await haeHavainnot();
+    harvenna();
+    $("kp-tieto").textContent = `Säähavainnot klo ${kelloAika(Math.max(...a.map(s => s.t)))} (Ilmatieteenlaitos). Napauta karttaa valitaksesi paikan.`;
+  } catch {
+    $("kp-tieto").textContent = "Säähavaintoja ei saatu. Napauta karttaa valitaksesi paikan.";
+  }
+}
+
+// Suosikkipaikan sää nyt: Ilmatieteenlaitoksen ennuste kuluvalle tunnille, muuten Yr.
+async function nykySaa(p) {
+  const k = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`, vanha = kp.saat.get(k);
+  if (vanha && Date.now() - vanha.haettu < 10 * 60e3) return vanha;
+  let r = null;
+  try {
+    const ajat = await fmiKysely(FMI_POHJOISMAAT, "Temperature,WeatherSymbol3", p, 1);
+    const m = new Map([...ajat].map(([aika, d]) => [Date.parse(aika), d])), a = alkuhetki();
+    const d = m.get(a) || {}, s = m.get(a + TUNTI) || {};
+    const koodi = s.WeatherSymbol3 == null ? null : Math.round(s.WeatherSymbol3);
+    if (d.Temperature != null) r = rivi(a, 1, p, d.Temperature, null, null, null, "", koodi ? fmiAvain(koodi) : null);
+  } catch {}
+  if (!r) try { r = (await haeYr(p))[0] || null; } catch {}
+  if (r) { r.haettu = Date.now(); kp.saat.set(k, r); }
+  return r;
+}
+function piirraKarttaSuosikit() {
+  if (!kp.kartta) return;
+  kp.suosikkiKerros.clearLayers();
+  for (const s of suosikit) {
+    const r = kp.saat.get(`${s.lat.toFixed(4)},${s.lon.toFixed(4)}`);
+    const saa = r ? (r.avain ? symboli(r.avain, r.yo, kuunVaihe(r.t + TUNTI / 2)) : "") + lampoMerkki(r.lampo) : '<b style="border-color:transparent">…</b>';
+    const icon = L.divIcon({className: "", iconSize: null,
+      html: `<div class="sm${samaPaikka(s, tila.valittu) ? " valittu" : ""}"><span>★ ${esc(s.otsikko)}</span><div>${saa}</div></div>`});
+    L.marker([s.lat, s.lon], {icon, zIndexOffset: 1000, title: s.nimi})
+      .on("click", () => valitseKartalta({nimi: s.nimi, lat: s.lat, lon: s.lon, tz: s.tz}))
+      .addTo(kp.suosikkiKerros);
+  }
+}
+async function haeSuosikkienSaat() {
+  piirraKarttaSuosikit();
+  await Promise.all(suosikit.map(s => nykySaa(s).then(() => { if (kp.auki) piirraKarttaSuosikit(); })));
+}
+
+function naytaValinta(ll, html, p) {
+  const d = document.createElement("div");
+  d.innerHTML = html + "<br>";
+  const n = Object.assign(document.createElement("button"), {type: "button", textContent: "Näytä sää"});
+  n.addEventListener("click", () => valitseKartalta(p));
+  d.append(n);
+  return L.popup({maxWidth: 260}).setLatLng(ll).setContent(d).openOn(kp.kartta);
+}
+async function karttaKlikkaus(e) {
+  const nro = ++kp.nro, {lat, lng: lon} = e.latlng;
+  const koord = `${lat.toFixed(3).replace(".", ",")}° N, ${lon.toFixed(3).replace(".", ",")}° E`;
+  L.popup().setLatLng(e.latlng).setContent("Haetaan paikan nimeä…").openOn(kp.kartta);
+  const suomessa = lon >= SUOMI[0] && lat >= SUOMI[1] && lon <= SUOMI[2] && lat <= SUOMI[3];
+  const [nimi, tz] = await Promise.all([
+    aikaraja(fmiPaikanNimi(lat, lon), 5000).catch(() => aikaraja(osmPaikanNimi(lat, lon), 5000)).catch(() => null),
+    suomessa ? "Europe/Helsinki" : aikaraja(haeJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&timezone=auto&current=temperature_2m`), 5000)
+      .then(j => j.timezone).catch(() => Intl.DateTimeFormat().resolvedOptions().timeZone)]);
+  if (nro !== kp.nro || !kp.auki) return;
+  const p = {nimi: nimi || `Valittu paikka (${koord})`, lat, lon, tz};
+  naytaValinta(e.latlng, `<b>${esc(p.nimi)}</b><br><span style="color:var(--mu)">${koord}</span>`, p);
+}
+function paivitaKarttaMerkit() {
+  const k = kp.kartta, p = tila.valittu || tila.paikka;
+  if (p && !suosikit.some(s => samaPaikka(s, p))) {
+    if (!kp.valittuMerkki) kp.valittuMerkki = L.circleMarker([p.lat, p.lon], {radius: 7, weight: 3, color: "#fff", fillColor: "#E0201B", fillOpacity: 1}).addTo(k);
+    kp.valittuMerkki.setLatLng([p.lat, p.lon]).unbindTooltip().bindTooltip(esc(p.nimi), {direction: "top", offset: [0, -8]});
+    if (!k.hasLayer(kp.valittuMerkki)) kp.valittuMerkki.addTo(k);
+  } else if (kp.valittuMerkki) kp.valittuMerkki.remove();
+  sijainti(10000).then(([lat, lon]) => {
+    if (!kp.omaMerkki) kp.omaMerkki = L.circleMarker([lat, lon], {radius: 8, weight: 3, color: "#fff", fillColor: "#1A73E8", fillOpacity: 1, bubblingMouseEvents: false})
+      .bindTooltip("Oma sijainti", {direction: "top", offset: [0, -8]}).on("click", e => karttaKlikkaus(e)).addTo(k);
+    kp.omaMerkki.setLatLng([lat, lon]);
+  }).catch(() => {});
+}
+function luoPaikkakartta() {
+  const k = kp.kartta = L.map("paikkakartta", {zoomSnap: 0.5, minZoom: 3, maxZoom: 13});
+  k.attributionControl.setPrefix(false);
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_";
+  L.tileLayer(esri + "Base/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16,
+    attribution: 'Kartta © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © OpenStreetMap · Havainnot © Ilmatieteenlaitos'}).addTo(k);
+  k.createPane("nimet");
+  Object.assign(k.getPane("nimet").style, {zIndex: 450, pointerEvents: "none"});
+  L.tileLayer(esri + "Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, pane: "nimet"}).addTo(k);
+  kp.asemaKerros = L.layerGroup().addTo(k);
+  kp.suosikkiKerros = L.layerGroup().addTo(k);
+  k.on("moveend", harvenna);
+  k.on("click", karttaKlikkaus);
+}
+async function avaaKartta() {
+  if (kp.auki) return;
+  kp.auki = true;
+  paneeli.classList.remove("vedetaan");
+  paneeli.style.transform = "";
+  paneeli.classList.add("auki");
+  paneeli.setAttribute("aria-hidden", "false");
+  history.pushState({kartta: true}, "");
+  kp.historia = true;
+  suljeLista();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  toista(false);
+  try { await lataaLeaflet(); } catch (e) { $("kp-tieto").textContent = e.message; return; }
+  if (!kp.auki) return;
+  if (!kp.kartta) luoPaikkakartta();
+  kp.kartta.invalidateSize();
+  kp.kartta.closePopup();
+  const p = tila.valittu || tila.paikka;
+  kp.kartta.setView(p ? [p.lat, p.lon] : [64.5, 26], p ? 7.5 : 5, {animate: false});
+  paivitaKarttaMerkit();
+  haeSuosikkienSaat();
+  naytaHavainnot();
+}
+function suljeKartta() {
+  if (!kp.auki) return;
+  kp.auki = false;
+  kp.nro++;
+  paneeli.classList.remove("auki", "vedetaan");
+  paneeli.style.transform = "";
+  paneeli.setAttribute("aria-hidden", "true");
+  if (kp.historia) { kp.historia = false; history.back(); }
+}
+function valitseKartalta(p) {
+  suljeKartta();
+  kayttajaToimi = true;
+  ehdNro++;
+  suljeLista();
+  tila.auki.clear();
+  kentta.value = p.nimi;
+  lataa(p);
+}
+$("karttanappi").addEventListener("click", avaaKartta);
+$("kp-sulje").addEventListener("click", suljeKartta);
+window.addEventListener("popstate", () => { if (kp.auki) { kp.historia = false; suljeKartta(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && kp.auki) suljeKartta(); });
+
+// Kartan sulkeminen pyyhkäisemällä alareunan kahvasta tai otsikosta ylöspäin
+let sulkuVeto = null;
+for (const osa of [$("kp-ala"), paneeli.querySelector(".kp-otsikko")]) {
+  osa.addEventListener("touchstart", e => { if (e.touches.length === 1 && !e.target.closest("button")) sulkuVeto = {y: e.touches[0].clientY}; }, {passive: true});
+  osa.addEventListener("touchmove", e => {
+    if (!sulkuVeto) return;
+    const dy = Math.min(0, e.touches[0].clientY - sulkuVeto.y);
+    sulkuVeto.dy = dy;
+    e.preventDefault();
+    paneeli.classList.add("vedetaan");
+    paneeli.style.transform = `translateY(${dy}px)`;
+  }, {passive: false});
+  osa.addEventListener("touchend", () => {
+    if (!sulkuVeto) return;
+    const dy = sulkuVeto.dy || 0;
+    sulkuVeto = null;
+    paneeli.classList.remove("vedetaan");
+    paneeli.style.transform = "";
+    if (dy < -80) suljeKartta();
+  });
+  osa.addEventListener("touchcancel", () => { sulkuVeto = null; paneeli.classList.remove("vedetaan"); paneeli.style.transform = ""; });
+}
+
+// Päivitys: kunkin välilehden tiedot haetaan uudelleen.
+async function paivitaNakyma() {
+  if (valilehti === "tutka") await paivitaAjat(true);
+  else if (valilehti === "lumi") { avaaLumi(); await haeLumi(); }
+  else if (valilehti === "avaruus") { avaruus.haettu = 0; await avaaAvaruus(); }
+  else if (tila.paikka) await lataa(tila.paikka);
+}
+function vaihdaViereiseen(suunta) {
+  const nimet = Object.keys(VALILEHDET).filter(n => !$(VALILEHDET[n][0]).hidden);
+  const j = nimet.indexOf(valilehti) + suunta;
+  if (j >= 0 && j < nimet.length) vaihdaValilehti(nimet[j]);
+}
+const EI_ELEITA = "#kartta,.leaflet-container,input[type=range],#kaavio,#ehd,.suosikki,.karttapaneeli,select";
+const ilmaisin = $("paivitysilmaisin");
+let ele = null, paivittyy = false;
+document.addEventListener("touchstart", e => {
+  ele = null;
+  if (e.touches.length !== 1 || kp.auki || muokattava || painallus || e.target.closest(EI_ELEITA)) return;
+  const t = e.touches[0];
+  ele = {x: t.clientX, y: t.clientY, aika: Date.now(), laji: null, ylaosa: !!e.target.closest("#ylaosa"),
+    syote: !!e.target.closest("input"), ylhaalla: window.scrollY <= 0};
+}, {passive: true});
+document.addEventListener("touchmove", e => {
+  if (!ele || e.touches.length !== 1) { ele = null; return; }
+  const t = e.touches[0], dx = t.clientX - ele.x, dy = t.clientY - ele.y;
+  if (!ele.laji) {
+    if (Math.abs(dx) > 12 && Math.abs(dx) > 1.3 * Math.abs(dy)) ele.laji = ele.syote ? "ei" : "sivu";
+    else if (dy > 12 && dy > Math.abs(dx) && ele.ylhaalla && window.scrollY <= 0) ele.laji = ele.ylaosa ? "kartta" : paivittyy ? "ei" : "paivitys";
+    else if (Math.abs(dy) > 12) ele.laji = "ei";
+    else return;
+  }
+  ele.dx = dx; ele.dy = dy;
+  if (ele.laji === "kartta") {
+    e.preventDefault();
+    paneeli.classList.add("vedetaan");
+    paneeli.style.transform = `translateY(${Math.min(0, dy * 1.2 - window.innerHeight)}px)`;
+  } else if (ele.laji === "paivitys") {
+    e.preventDefault();
+    const s = Math.min(Math.max(0, dy) * 0.5, 80);
+    ilmaisin.classList.add("vedetaan");
+    ilmaisin.style.transform = `translateY(${s - 50}px)`;
+    ilmaisin.firstElementChild.style.transform = `rotate(${dy * 2}deg)`;
+    ilmaisin.style.opacity = s >= 50 ? 1 : 0.6;
+  }
+}, {passive: false});
+async function lopetaEle(peruttu) {
+  const g = ele;
+  ele = null;
+  if (!g || !g.laji) return;
+  if (g.laji === "kartta") {
+    if (!peruttu && g.dy > 110) avaaKartta();
+    else { paneeli.classList.remove("vedetaan"); paneeli.style.transform = ""; }
+  } else if (g.laji === "paivitys") {
+    ilmaisin.classList.remove("vedetaan");
+    ilmaisin.firstElementChild.style.transform = "";
+    if (peruttu || g.dy * 0.5 < 50) { ilmaisin.style.transform = ""; return; }
+    paivittyy = true;
+    ilmaisin.style.transform = "translateY(14px)";
+    ilmaisin.classList.add("pyorii");
+    try { await paivitaNakyma(); } catch {}
+    paivittyy = false;
+    ilmaisin.classList.remove("pyorii");
+    ilmaisin.style.transform = "";
+  } else if (g.laji === "sivu" && !peruttu && Math.abs(g.dx) > 70 && Math.abs(g.dx) > 1.5 * Math.abs(g.dy) && Date.now() - g.aika < 800) {
+    vaihdaViereiseen(g.dx < 0 ? 1 : -1);
+  }
+}
+document.addEventListener("touchend", () => lopetaEle(false));
+document.addEventListener("touchcancel", () => lopetaEle(true));
 
 /* ---------- Käynnistys ---------- */
 // Taustaskripti tekee sivusta asennettavan sovelluksen (ei toimi paikallisesta tiedostosta).
