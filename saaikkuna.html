@@ -283,6 +283,8 @@ const LAMPOVARIT = [[-20,"#7A5AD8"],[-10,"#2F5EC4"],[-1,"#BCDDFB"],[0,"#FFFFFF"]
 const ILMANSUUNNAT = ["pohjoisesta","koillisesta","idästä","kaakosta","etelästä","lounaasta","lännestä","luoteesta"];
 
 const $ = id => document.getElementById(id);
+// Työpöytäsovellus (saaikkuna.pyw) avaa sivun osoitteella ?tyopoyta: tiedot esiladataan taustalla.
+const TYOPOYTA = new URLSearchParams(location.search).has("tyopoyta");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const luku = v => v == null ? "–" : v.toFixed(1).replace(".", ",");
 
@@ -1878,7 +1880,7 @@ const KP_TUNNIT = 72;  // liukusäätimellä 3 vrk taaksepäin (havainnot) ja et
 const SUOMI = [19, 59.5, 32, 70.2];
 const kp = {kartta: null, auki: false, historia: false, saat: new Map(), nro: 0, h: 0, aikaNro: 0, ajat: new Map(),
   pisteet: null, naytetyt: [], asemaKerros: null, suosikkiKerros: null, valittuMerkki: null, omaMerkki: null,
-  pohja: null, tutka: null, tutkaAika: null, ajastin: null};
+  pohja: null, tutkat: null, naky: 0, tutkaTavoite: null, ajastin: null};
 const paneeli = $("karttapaneeli");
 
 // Havaintoaseman sää: säätila (wawa) ensisijaisesti, muuten pilvisyys (oktaa).
@@ -1949,54 +1951,102 @@ function viimeistele(s) {
 function muistiin(avain, arvo) {
   kp.ajat.delete(avain);
   kp.ajat.set(avain, arvo);
-  if (kp.ajat.size > 40) kp.ajat.delete(kp.ajat.keys().next().value);
+  if (kp.ajat.size > (TYOPOYTA ? 400 : 40)) kp.ajat.delete(kp.ajat.keys().next().value);
   return arvo;
 }
-// Havainnot hetkellä T (tasatunti) tai T = null: uusimmat 10 minuutin havainnot.
-async function haeHavainnot(T) {
-  const avain = T == null ? "nyt" : "h" + T, vanha = kp.ajat.get(avain);
-  if (vanha && (T != null || Date.now() - vanha.haettu < 10 * 60e3)) return vanha;
-  const alku = T != null ? T : Math.floor(Date.now() / 600e3) * 600e3 - 70 * 60e3;
-  const {nimet, rivit} = await haeMonipiste(`${FMI_URL}?service=WFS&version=2.0.0&request=getFeature&storedquery_id=${HAVAINNOT}`
-    + `&bbox=${SUOMI.join()}&parameters=${HAVAINTO_PARAM.join()}&starttime=${iso(alku)}${T != null ? "&endtime=" + iso(T) : ""}&timestep=10`, HAVAINTO_PARAM.length);
+// Havaintorivit asemittain: kunkin aseman uusin lämpötilahavainto ja uusin sademäärä (edeltävä tunti).
+function havaintoAsemat(nimet, rivit) {
   const asemat = new Map();
   for (const {lat, lon, t, v} of rivit) {
     const k = kAvain(lat, lon), [lampo, tuuli, tuulesta, n, w, rh, nak, r1h] = v;
     let s = asemat.get(k);
     if (!s) asemat.set(k, s = {nimi: nimet.get(k) || "Havaintoasema", lat, lon, t: -1, sade: null, sadeT: -1});
-    if (Number.isFinite(r1h) && t >= s.sadeT) { s.sade = Math.max(0, r1h); s.sadeT = t; }  // sademäärä edeltävältä tunnilta
+    if (Number.isFinite(r1h) && t >= s.sadeT) { s.sade = Math.max(0, r1h); s.sadeT = t; }
     if (Number.isFinite(lampo) && t >= s.t) Object.assign(s, {t, lampo, tuuli, tuulesta, n, w, rh, nak});
   }
-  const lista = [...asemat.values()].filter(s => s.t > 0).map(s => viimeistele(Object.assign(s, {avain: havaintoAvain(s.n, s.w, s.lampo)})))
+  return [...asemat.values()].filter(s => s.t > 0).map(s => viimeistele(Object.assign(s, {avain: havaintoAvain(s.n, s.w, s.lampo)})))
     .sort((x, y) => (y.svg ? 1 : 0) - (x.svg ? 1 : 0));  // harvennuksessa etusijalla asemat, joilla on säätila
-  if (!lista.length) throw new Error("ei havaintoja");
-  if (T == null) kp.pisteet = lista.map(s => ({nimi: s.nimi, lat: s.lat, lon: s.lon}));
-  return muistiin(avain, {asemat: lista, suosikit: new Map(), haettu: Date.now(), aika: Math.max(...lista.map(s => s.t))});
 }
-// Ennuste hetkellä T havaintoasemien kohdalla ja suosikkipaikoissa (enintään 99 pistettä kyselyä kohti).
-async function haeEnnusteet(T) {
-  const avain = "e" + T, vanha = kp.ajat.get(avain);
-  if (vanha && Date.now() - vanha.haettu < 30 * 60e3) return vanha;
+const havaintoOsoite = (alku, loppu, askel) => `${FMI_URL}?service=WFS&version=2.0.0&request=getFeature&storedquery_id=${HAVAINNOT}`
+  + `&bbox=${SUOMI.join()}&parameters=${HAVAINTO_PARAM.join()}&starttime=${iso(alku)}${loppu != null ? "&endtime=" + iso(loppu) : ""}&timestep=${askel}`;
+// Havainnot hetkellä T (tasatunti) tai T = null: uusimmat 10 minuutin havainnot.
+async function haeHavainnot(T) {
+  if (T != null) {
+    if (!kp.ajat.has("h" + T)) await haeHavaintoJakso(T, T);
+    const e = kp.ajat.get("h" + T);
+    if (!e) throw new Error("ei havaintoja");
+    return e;
+  }
+  const vanha = kp.ajat.get("nyt");
+  if (vanha && Date.now() - vanha.haettu < 10 * 60e3) return vanha;
+  const {nimet, rivit} = await haeMonipiste(havaintoOsoite(Math.floor(Date.now() / 600e3) * 600e3 - 70 * 60e3, null, 10), HAVAINTO_PARAM.length);
+  const lista = havaintoAsemat(nimet, rivit);
+  if (!lista.length) throw new Error("ei havaintoja");
+  kp.pisteet = lista.map(s => ({nimi: s.nimi, lat: s.lat, lon: s.lon}));
+  return muistiin("nyt", {asemat: lista, suosikit: new Map(), haettu: Date.now(), aika: Math.max(...lista.map(s => s.t))});
+}
+// Tasatuntien havainnot väliltä alku–loppu yhdellä kyselyllä.
+async function haeHavaintoJakso(alku, loppu) {
+  const {nimet, rivit} = await haeMonipiste(havaintoOsoite(alku, loppu, 60), HAVAINTO_PARAM.length);
+  const ajat = new Map();
+  for (const r of rivit) { if (!ajat.has(r.t)) ajat.set(r.t, []); ajat.get(r.t).push(r); }
+  for (let T = alku; T <= loppu; T += TUNTI) {
+    const lista = havaintoAsemat(nimet, ajat.get(T) || []);
+    if (lista.length) muistiin("h" + T, {asemat: lista, suosikit: new Map(), haettu: Date.now(), aika: T});
+  }
+}
+// Ennuste havaintoasemien kohdalla ja suosikkipaikoissa tasatunneille alku–loppu
+// (enintään 99 pistettä kyselyä kohti).
+async function haeEnnusteJakso(alku, loppu) {
   if (!kp.pisteet) await haeHavainnot(null);
   const pisteet = kp.pisteet.concat(suosikit.map(s => ({nimi: s.nimi, lat: s.lat, lon: s.lon, suosikki: true})));
   const erat = [];
   for (let i = 0; i < pisteet.length; i += 99) erat.push(pisteet.slice(i, i + 99));
   const vastaukset = await Promise.all(erat.map(e => haeMonipiste(`${FMI_URL}?service=WFS&version=2.0.0&request=getFeature&storedquery_id=${FMI_MONIPISTE}&`
-    + e.map(p => `latlon=${p.lat.toFixed(3)},${p.lon.toFixed(3)}`).join("&") + `&parameters=${ENNUSTE_PARAM.join()}&starttime=${iso(T)}&endtime=${iso(T + TUNTI)}`, ENNUSTE_PARAM.length)));
+    + e.map(p => `latlon=${p.lat.toFixed(3)},${p.lon.toFixed(3)}`).join("&") + `&parameters=${ENNUSTE_PARAM.join()}&starttime=${iso(alku)}&endtime=${iso(loppu + TUNTI)}`, ENNUSTE_PARAM.length)));
   const arvot = new Map();
   for (const {rivit} of vastaukset) for (const r of rivit) arvot.set(kAvain(r.lat, r.lon) + "|" + r.t, r.v);
-  const asemat = [], saat = new Map();
-  for (const p of pisteet) {
-    const k = kAvain(+p.lat.toFixed(3), +p.lon.toFixed(3)), d = arvot.get(k + "|" + T), j = arvot.get(k + "|" + (T + TUNTI));
-    if (!d || !Number.isFinite(d[0])) continue;
-    // Sääsymboli ja sademäärä kuvaavat merkintäaikaa edeltävää tuntia, joten tunnin T sää luetaan ajalta T+1 h.
-    const koodi = j && Number.isFinite(j[1]) ? Math.round(j[1]) : null;
-    const s = viimeistele({nimi: p.nimi, lat: p.lat, lon: p.lon, t: T, ennuste: true, lampo: d[0], tuuli: d[3], tuulesta: d[4],
-      sade: j && Number.isFinite(j[2]) ? j[2] : null, avain: koodi ? fmiAvain(koodi) : null});
-    if (p.suosikki) saat.set(kAvain(p.lat, p.lon), s); else asemat.push(s);
+  for (let T = alku; T <= loppu; T += TUNTI) {
+    const asemat = [], saat = new Map();
+    for (const p of pisteet) {
+      const k = kAvain(+p.lat.toFixed(3), +p.lon.toFixed(3)), d = arvot.get(k + "|" + T), j = arvot.get(k + "|" + (T + TUNTI));
+      if (!d || !Number.isFinite(d[0])) continue;
+      // Sääsymboli ja sademäärä kuvaavat merkintäaikaa edeltävää tuntia, joten tunnin T sää luetaan ajalta T+1 h.
+      const koodi = j && Number.isFinite(j[1]) ? Math.round(j[1]) : null;
+      const s = viimeistele({nimi: p.nimi, lat: p.lat, lon: p.lon, t: T, ennuste: true, lampo: d[0], tuuli: d[3], tuulesta: d[4],
+        sade: j && Number.isFinite(j[2]) ? j[2] : null, avain: koodi ? fmiAvain(koodi) : null});
+      if (p.suosikki) saat.set(kAvain(p.lat, p.lon), s); else asemat.push(s);
+    }
+    if (asemat.length || saat.size) muistiin("e" + T, {asemat, suosikit: saat, haettu: Date.now(), aika: T});
   }
-  if (!asemat.length && !saat.size) throw new Error("ei ennustetta");
-  return muistiin(avain, {asemat, suosikit: saat, haettu: Date.now(), aika: T});
+}
+async function haeEnnusteet(T) {
+  const vanha = kp.ajat.get("e" + T);
+  if (vanha && Date.now() - vanha.haettu < 30 * 60e3) return vanha;
+  await haeEnnusteJakso(T, T);
+  const e = kp.ajat.get("e" + T);
+  if (!e) throw new Error("ei ennustetta");
+  return e;
+}
+// Työpöytäsovelluksessa liukusäätimen kaikki hetket ladataan taustalla muistiin valmiiksi:
+// ennusteet kahdella kyselyllä, havainnot 12 tunnin jaksoissa uusimmasta alkaen.
+let esilataus = null;
+function esilataaKartta() {
+  if (esilataus) return esilataus;
+  return esilataus = (async () => {
+    try {
+      await haeHavainnot(null);
+      const a = alkuhetki();
+      await haeEnnusteJakso(a + TUNTI, a + KP_TUNNIT * TUNTI);
+      for (let loppu = a - TUNTI; loppu >= a - KP_TUNNIT * TUNTI; loppu -= 12 * TUNTI) {
+        const alku = Math.max(a - KP_TUNNIT * TUNTI, loppu - 11 * TUNTI);
+        let puuttuu = false;
+        for (let T = alku; T <= loppu; T += TUNTI) if (!kp.ajat.has("h" + T)) puuttuu = true;
+        if (puuttuu) await haeHavaintoJakso(alku, loppu);
+      }
+      await Promise.all(suosikit.map(s => nykySaa(s)));
+    } catch {} finally { esilataus = null; }
+  })();
 }
 const sadeMerkki = mm => mm != null && mm >= 0.05 ? `<small>${luku(mm)} mm</small>` : "";
 function asemaMerkki(s) {
@@ -2070,18 +2120,68 @@ async function uusinTutkaAika() {
   if (!Number.isFinite(t)) throw new Error("aikatieto ei kelpaa");
   return (tutkaUusin = {aika: t, haettu: Date.now()}).aika;
 }
+// Kaksi tutkatasoa vuorotellen: uusi hetki ladataan näkymättömään tasoon, joka tuodaan näkyviin vasta
+// kun sen kuvat ovat valmiit (liu'utettaessa kartta ei välähdä tyhjänä).
+const TUTKA_KP_WMS = TYOPOYTA ? location.origin + "/tutka-wms" : TUTKA_WMS;
+function tutkaTaso(aika) {
+  const t = L.tileLayer.wms(TUTKA_KP_WMS, {layers: TUTKA_KERROS, styles: "", format: "image/png", transparent: true,
+    version: "1.3.0", tileSize: 512, opacity: 0, pane: "tutkataso", time: aika, attribution: "Tutka © Ilmatieteenlaitos"});
+  t.on("load", () => { if (t.wmsParams.time === kp.tutkaTavoite) naytaTutkataso(t); });
+  return t;
+}
+function naytaTutkataso(t) {
+  kp.naky = kp.tutkat.indexOf(t);
+  t.setOpacity(0.75);
+  kp.tutkat[1 - kp.naky].setOpacity(0);
+}
 async function paivitaTutkakerros() {
   const k = kp.kartta;
   if (!k) return;
-  if (kp.h > 0) { if (kp.tutka) kp.tutka.remove(); return; }
+  if (kp.h > 0) { kp.tutkaTavoite = null; for (const t of kp.tutkat || []) t.setOpacity(0); return; }
   let t = kpAika();
   if (t == null) try { t = await uusinTutkaAika(); } catch { t = Math.floor((Date.now() - 15 * 60e3) / 300e3) * 300e3; }
   if (kp.h > 0 || !kp.auki) return;
   const aika = new Date(t).toISOString();
-  if (!kp.tutka) kp.tutka = L.tileLayer.wms(TUTKA_WMS, {layers: TUTKA_KERROS, styles: "", format: "image/png", transparent: true,
-    version: "1.3.0", tileSize: 512, opacity: 0.75, pane: "tutkataso", time: aika, attribution: "Tutka © Ilmatieteenlaitos"});
-  else if (kp.tutka.wmsParams.time !== aika) kp.tutka.setParams({time: aika});
-  if (!k.hasLayer(kp.tutka)) kp.tutka.addTo(k);
+  kp.tutkaTavoite = aika;
+  if (!kp.tutkat) {
+    kp.tutkat = [tutkaTaso(aika), tutkaTaso(aika)];
+    kp.naky = 0;
+    kp.tutkat[0].setOpacity(0.75).addTo(k);
+    kp.tutkat[1].addTo(k);
+    esilataaTutka();
+    return;
+  }
+  const nakyva = kp.tutkat[kp.naky], toinen = kp.tutkat[1 - kp.naky];
+  if (nakyva.wmsParams.time === aika) { naytaTutkataso(nakyva); return; }
+  if (toinen.wmsParams.time !== aika) toinen.setParams({time: aika});
+  else if (!toinen.isLoading()) naytaTutkataso(toinen);
+}
+// Työpöytäsovelluksessa näkyvän alueen tutkakuvat haetaan taustalla kaikille menneille tunneille.
+let tutkaEsiAjastin = null, tutkaEsiNro = 0;
+function esilataaTutka() {
+  if (!TYOPOYTA || !kp.tutkat || !kp.auki) return;
+  clearTimeout(tutkaEsiAjastin);
+  const nro = ++tutkaEsiNro;
+  tutkaEsiAjastin = setTimeout(async () => {
+    const k = kp.kartta, taso = kp.tutkat[kp.naky], z = taso._tileZoom;
+    if (z == null) return;
+    const alue = taso._pxBoundsToTileRange(taso._getTiledPixelBounds(k.getCenter()));
+    const ajat = [], a = alkuhetki(), urlit = [];
+    if (tutkaUusin.aika) ajat.push(tutkaUusin.aika);
+    for (let h = 1; h <= KP_TUNNIT; h++) ajat.push(a - h * TUNTI);
+    const alkup = taso.wmsParams.time;
+    for (const t of ajat) {
+      taso.wmsParams.time = new Date(t).toISOString();
+      for (let x = alue.min.x; x <= alue.max.x; x++) for (let y = alue.min.y; y <= alue.max.y; y++) {
+        const c = L.point(x, y); c.z = z;
+        urlit.push(taso.getTileUrl(c));
+      }
+    }
+    taso.wmsParams.time = alkup;
+    let i = 0;
+    const tyo = async () => { while (i < urlit.length && nro === tutkaEsiNro && kp.auki) { try { await fetch(urlit[i++]); } catch {} } };
+    await Promise.all([tyo(), tyo(), tyo(), tyo()]);
+  }, 1200);
 }
 // Yö ja päivä: kartan päälle piirretään varjo, jonka tummuus riippuu auringon korkeudesta kussakin
 // kohdassa valittuna hetkenä. Varjo lasketaan harvaan ruudukkoon ja venytetään pehmeästi koko kartalle.
@@ -2211,7 +2311,7 @@ function luoPaikkakartta() {
   L.tileLayer(esri + "Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, pane: "nimet"}).addTo(k);
   kp.asemaKerros = L.layerGroup().addTo(k);
   kp.suosikkiKerros = L.layerGroup().addTo(k);
-  k.on("moveend", () => { harvenna(); savyta(); });
+  k.on("moveend", () => { harvenna(); savyta(); esilataaTutka(); });
   k.on("resize", savyta);
   k.on("click", karttaKlikkaus);
 }
@@ -2363,6 +2463,14 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 piirraOtsikot();
 tarkistaLumi();
+if (TYOPOYTA) {
+  // Työpöytäsovellus sulkee paikallisen palvelimensa, kun ikkuna ei enää ilmoittaudu.
+  const syke = () => fetch("/elossa", {cache: "no-store"}).catch(() => {});
+  syke();
+  setInterval(syke, 20e3);
+  setTimeout(esilataaKartta, 5000);
+  setInterval(esilataaKartta, 15 * 60e3);
+}
 // Sovellus avautuu aina ennustevälilehdelle.
 if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 // Avattaessa paikannetaan laite. Jos sijaintia ei saada muutamassa sekunnissa (esim. lupaa kysytään),
