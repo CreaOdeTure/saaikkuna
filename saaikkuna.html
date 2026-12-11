@@ -123,6 +123,16 @@ footer a{color:var(--acc)}
 .havainto small{display:block;font-size:12px;color:var(--mu)}
 .havainto .pieni{font-size:12px;color:var(--mu);font-weight:400}
 .havainto .lumiarvo{display:block;font-size:20px;font-weight:600;margin-top:2px}
+.kertyma{margin:4px 2px 14px}
+.kertyma .otsikko2{margin:0 0 4px}
+.kertyma .otsikko2 span{font-weight:400;color:var(--mu)}
+.kertyma table{table-layout:fixed;font-size:13px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.kertyma th{position:static;font-size:12px;padding:4px 1px}
+.kertyma td{height:30px;padding:0 1px;font-variant-numeric:tabular-nums}
+.kertyma td.nolla{color:#9aa0a6}
+.kertyma tr.yht td{font-weight:600;background:#f6f8fb;border-bottom:0}
+.kertyma .rivinimi{width:3.2em;text-align:left;padding-left:6px;font-size:11px;font-weight:400;color:var(--mu)}
+.kertyma .selitys{font-size:12px;color:var(--mu);margin:5px 2px 0;line-height:1.4}
 .tuotekuva{display:block;width:100%;max-width:560px;height:auto;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:#f6f7f8}
 .otsikko2{font-size:15px;font-weight:600;margin:16px 2px 6px}
 .asemavalinta{font:inherit;font-size:14px;height:34px;border:1.5px solid #c5cbd2;border-radius:8px;background:#fff;padding:0 6px;color:var(--ink);max-width:100%}
@@ -155,9 +165,15 @@ footer a{color:var(--acc)}
 .sm svg.ik{width:26px;height:26px}
 .sm.valittu{border-color:var(--ero)}.sm.valittu::after{border-top-color:var(--ero)}
 .hm small{font-size:11px;line-height:13px;font-weight:600;color:#1450A8;background:#ffffffd9;border-radius:3px;padding:0 3px;margin-top:1px;white-space:nowrap}
-#kp-liuku{width:100%;height:32px;margin:0;accent-color:var(--acc);cursor:pointer;background:linear-gradient(90deg,transparent calc(50% - 1px),#9aa3ad calc(50% - 1px),#9aa3ad calc(50% + 1px),transparent calc(50% + 1px)) no-repeat 0 50%/100% 14px}
-.kp-asteikko{display:flex;justify-content:space-between;font-size:11px;color:var(--mu);margin-top:-2px}
-.kp-asteikko span:nth-child(3){font-weight:600;color:var(--ink)}
+.kp-liukurivi{display:flex;align-items:flex-start;gap:10px}
+#kp-toista{width:40px;height:40px;padding:0;justify-content:center;flex:none;border-radius:50%;margin-top:-4px}
+#kp-toista svg{width:20px;height:20px}
+.kp-liukualue{flex:1;position:relative}
+#kp-liuku{position:relative;width:100%;height:32px;margin:0;accent-color:var(--acc);cursor:pointer;background:linear-gradient(90deg,transparent calc(50% - 1px),#4d5761 calc(50% - 1px),#4d5761 calc(50% + 1px),transparent calc(50% + 1px)) no-repeat 0 50%/100% 18px}
+.kp-viivat{position:absolute;left:0;right:0;top:9px;height:14px;pointer-events:none}
+.kp-viivat i{position:absolute;top:0;width:1.5px;height:14px;margin-left:-.75px;background:#aab1b9}
+.kp-paivat{position:relative;height:15px;font-size:11px;line-height:15px;color:var(--mu);margin-top:-3px}
+.kp-paivat span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 #kp-aikateksti{text-align:center;font-size:14px;font-weight:600;margin:2px 0 0;font-variant-numeric:tabular-nums}
 .paivitysilmaisin{position:fixed;left:50%;top:0;z-index:900;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0003;display:flex;align-items:center;justify-content:center;transform:translateY(-50px);color:var(--acc);pointer-events:none;transition:transform .2s}
 .paivitysilmaisin.vedetaan{transition:none}
@@ -206,6 +222,7 @@ footer a{color:var(--acc)}
   </section>
   <section id="luminakyma" role="tabpanel" aria-labelledby="v-lumi" hidden>
     <div class="havainto" id="lumitieto">Haetaan lumensyvyyttä…</div>
+    <div class="kertyma" id="lumikertyma" hidden></div>
     <img class="tuotekuva" id="lumikuva" alt="Lumensyvyys Suomessa" width="900" height="1300">
     <footer>Lumensyvyys: <a href="https://www.ilmatieteenlaitos.fi/avoin-data">Ilmatieteenlaitos</a> (CC BY 4.0). Lähimmän aseman arvo on aamun mittaus. Kartta: Ilmatieteenlaitoksen lumitilannekartta.</footer>
   </section>
@@ -256,8 +273,14 @@ footer a{color:var(--acc)}
   <button type="button" id="kp-sulje" title="Sulje" aria-label="Sulje kartta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="kp-ala" id="kp-ala">
     <div class="kp-kahva"></div>
-    <input type="range" id="kp-liuku" min="-72" max="72" step="1" value="0" aria-label="Ajankohta: havainnot 3 vrk taaksepäin, ennuste 3 vrk eteenpäin">
-    <div class="kp-asteikko"><span>−3 vrk</span><span>havainnot</span><span>nyt</span><span>ennuste</span><span>+3 vrk</span></div>
+    <div class="kp-liukurivi">
+      <button type="button" id="kp-toista" title="Toista animaatio" aria-label="Toista animaatio"></button>
+      <div class="kp-liukualue">
+        <div class="kp-viivat" id="kp-viivat"></div>
+        <input type="range" id="kp-liuku" min="-72" max="72" step="1" value="0" aria-label="Ajankohta: havainnot 3 vrk taaksepäin, ennuste 3 vrk eteenpäin">
+        <div class="kp-paivat" id="kp-paivat"></div>
+      </div>
+    </div>
     <div id="kp-aikateksti">Nyt</div>
   </div>
 </div>
@@ -1578,6 +1601,7 @@ async function lumiAsemat(p, dLat, dLon) {
 async function haeLumi() {
   const p = tila.valittu || tila.paikka, nro = ++lumiNro;
   if (!p) return;
+  $("lumikertyma").hidden = true;
   $("lumitieto").textContent = "Haetaan lumensyvyyttä…";
   try {
     let asemat = [];
@@ -1587,14 +1611,105 @@ async function haeLumi() {
     }
     if (nro !== lumiNro) return;
     if (!asemat.length) {
+      naytaKertyma(p, nro, null);
       $("lumitieto").innerHTML = `Lähistöltä ei löytynyt lumensyvyyshavaintoja.<small>Ilmatieteenlaitos mittaa lumensyvyyttä vain Suomessa.</small>`;
       return;
     }
     const a = asemat[0], d = new Date(a.t);
+    naytaKertyma(p, nro, mittausaika(a.t));
     const arvo = a.arvo < 0 ? "Ei lunta" : `${Math.round(a.arvo)} cm`;
     $("lumitieto").innerHTML = `<strong>${esc(a.nimi)}</strong> <span class="pieni">(${kmTeksti(a.km)} km, mitattu ${d.getUTCDate()}.${d.getUTCMonth() + 1}. aamulla)</span><span class="lumiarvo">${arvo}</span>`;
   } catch (e) {
     if (nro === lumiNro) $("lumitieto").textContent = "Lumensyvyyttä ei saatu: " + e.message;
+  }
+}
+
+// ---------- Ennustettu lumikertymä ----------
+// Uusi lumi = lumena tuleva sade (mm) × 10 millimetreinä, eli 1 mm vettä ≈ 1 cm lunta. Sateen olomuoto luetaan
+// sääsymbolista (lumi kokonaan, räntä puoliksi); ilman symbolia lämpötilasta (≤ 0 °C lunta, alle 2 °C räntää).
+// Sulamista ja lumen painumista ei huomioida.
+const LUMI_CM_MM = 1, KERTYMA_PAIVAT = 7, KERTYMA_ASEMA_KM = 60;
+function lumiOsuus(avain, lampo) {
+  const laji = avain && avain[0];
+  if (laji === "lumi") return 1;
+  if (laji === "ranta") return 0.5;
+  if (laji === "vesi" || laji === "ukkonen") return 0;
+  return lampo == null ? 0 : lampo <= 0 ? 1 : lampo < 2 ? 0.5 : 0;
+}
+// Lumensyvyyden päivähavainnolla on vain päivämäärä; mittaus tehdään aamulla, joten oletetaan klo 8 Suomen aikaa.
+function mittausaika(t) {
+  if (t == null) return null;
+  const d = new Date(t), keski = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12);
+  const siirto = +osat(new Date(keski), "Europe/Helsinki").hour - 12;
+  return keski - (12 - 8 + siirto) * TUNTI;
+}
+// Tunnit [{t, cm}], joissa t on tunnin alku: mittauksesta nykyhetkeen havainnoista, siitä eteenpäin ennusteesta.
+async function lumiTunnit(p, M) {
+  const a = alkuhetki(), tunnit = [];
+  if (M != null && M < a && a - M <= 72 * TUNTI) {
+    const alku = Math.floor(M / TUNTI) * TUNTI + TUNTI;
+    let puuttuu = false;
+    for (let T = alku; T <= a; T += TUNTI) if (!kp.ajat.has("h" + T)) puuttuu = true;
+    if (puuttuu) try { await haeHavaintoJakso(alku, a); } catch {}
+    for (let T = alku; T <= a; T += TUNTI) {
+      const e = kp.ajat.get("h" + T);
+      if (!e) continue;
+      // Lähin asema, jolla on tunnin sademäärä
+      let paras = null, km = KERTYMA_ASEMA_KM;
+      for (const s of e.asemat) {
+        if (s.sade == null) continue;
+        const d = etaisyysKm(p.lat, p.lon, s.lat, s.lon);
+        if (d < km) { km = d; paras = s; }
+      }
+      if (paras) tunnit.push({t: T - TUNTI, cm: paras.sade * lumiOsuus(paras.avain, paras.lampo) * LUMI_CM_MM});
+    }
+  }
+  const ajat = await fmiKysely(FMI_POHJOISMAAT, "Temperature,Precipitation1h,WeatherSymbol3", p, (KERTYMA_PAIVAT + 1) * 24);
+  const m = new Map([...ajat].map(([aika, d]) => [Date.parse(aika), d]));
+  for (const [t, d] of m) {
+    const s = m.get(t + TUNTI);  // tunnin [t, t+1 h) sade ja sää on merkitty hetkelle t+1 h
+    if (t < a || !s || s.Precipitation1h == null) continue;
+    const koodi = s.WeatherSymbol3 == null ? null : Math.round(s.WeatherSymbol3);
+    tunnit.push({t, cm: s.Precipitation1h * lumiOsuus(koodi ? fmiAvain(koodi) : null, d.Temperature ?? s.Temperature) * LUMI_CM_MM});
+  }
+  return tunnit;
+}
+const cmTeksti = cm => `${cm < 0.05 ? "0" : (Math.round(cm * 10) / 10).toString().replace(".", ",")} cm`;
+async function naytaKertyma(p, nro, M) {
+  const tz = p.tz || "Europe/Helsinki";
+  try {
+    const tunnit = await lumiTunnit(p, M);
+    if (nro !== lumiNro) return;
+    // Päivät paikan aikavyöhykkeellä: tänään ja kuusi seuraavaa. Ennen tätä päivää (mittauksen jälkeen) satanut lumi lasketaan ensimmäiseen päivään.
+    const avain = t => { const o = osat(new Date(t), tz); return `${o.day}.${o.month}.`; };
+    const paivat = [], indeksi = new Map();
+    for (let i = 0; paivat.length < KERTYMA_PAIVAT && i < KERTYMA_PAIVAT + 2; i++) {
+      const t = Date.now() + i * 24 * TUNTI, k = avain(t);
+      if (indeksi.has(k)) continue;
+      indeksi.set(k, paivat.length);
+      paivat.push({k, nimi: osat(new Date(t), tz).weekday.slice(0, 2), cm: 0, tunteja: 0});
+    }
+    for (const h of tunnit) {
+      const i = indeksi.get(avain(h.t)) ?? (h.t < Date.now() ? 0 : -1);
+      if (i < 0) continue;
+      paivat[i].cm += Math.max(0, h.cm);
+      paivat[i].tunteja++;
+    }
+    let yht = 0;
+    const solut = paivat.map(d => {
+      if (!d.tunteja) return ["<td class=\"nolla\">–</td>", "<td class=\"nolla\">–</td>"];
+      yht += d.cm;
+      return [`<td class="${d.cm < 0.05 ? "nolla" : ""}">${cmTeksti(d.cm)}</td>`, `<td>${cmTeksti(yht)}</td>`];
+    });
+    const alku = M != null && M < alkuhetki() ? `mittauksen (${VKP[new Date(M).getDay()]} ${new Date(M).getDate()}.${new Date(M).getMonth() + 1}. klo ${new Date(M).getHours()}) jälkeen` : "tästä hetkestä";
+    $("lumikertyma").innerHTML = `<div class="otsikko2">${esc(p.nimi)} <span>– Ennustettu kertymä</span></div>`
+      + `<table><tr><th class="rivinimi"></th>${paivat.map(d => `<th>${esc(d.nimi)}</th>`).join("")}</tr>`
+      + `<tr><td class="rivinimi">päivä</td>${solut.map(x => x[0]).join("")}</tr>`
+      + `<tr class="yht"><td class="rivinimi">yht.</td>${solut.map(x => x[1]).join("")}</tr></table>`
+      + `<p class="selitys">Uusi lumi ${alku}: lumena sataneen veden määrä × 10 (1 mm vettä ≈ 1 cm lunta). Sulamista ja lumen painumista ei ole huomioitu. Lähteet: Ilmatieteenlaitoksen ennuste ja havainnot.</p>`;
+    $("lumikertyma").hidden = false;
+  } catch {
+    if (nro === lumiNro) $("lumikertyma").hidden = true;
   }
 }
 
@@ -2210,6 +2325,43 @@ function savyta() {
   g.imageSmoothingQuality = "high";
   g.drawImage(pieni, -A / 2, -A / 2, w * A, h * A);
 }
+// Vuorokauden vaihtumiskohdat pystyviivoina säätimen päälle ja päivien nimet viivojen väliin.
+const liukuKohta = h => `calc(8px + ${((h + KP_TUNNIT) / (2 * KP_TUNNIT)).toFixed(4)} * (100% - 16px))`;
+function piirraAsteikko() {
+  const a = alkuhetki(), rajat = [-KP_TUNNIT];
+  for (let h = -KP_TUNNIT + 1; h < KP_TUNNIT; h++) if (new Date(a + h * TUNTI).getHours() === 0) rajat.push(h);
+  rajat.push(KP_TUNNIT);
+  $("kp-viivat").innerHTML = rajat.slice(1, -1).map(h => `<i style="left:${liukuKohta(h)}"></i>`).join("");
+  let paivat = "";
+  for (let i = 0; i + 1 < rajat.length; i++) {
+    const [h0, h1] = [rajat[i], rajat[i + 1]];
+    if (h1 - h0 < 12) continue;  // liian kapea pätkä säätimen päässä
+    const d = new Date(a + h0 * TUNTI);
+    paivat += `<span style="left:${liukuKohta((h0 + h1) / 2)}">${VKP[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.</span>`;
+  }
+  $("kp-paivat").innerHTML = paivat;
+}
+// Animaatio: säädin etenee tunti kerrallaan; seuraavaan siirrytään vasta, kun hetken tiedot ovat näkyvissä.
+let kpToistoAjastin = null;
+function toistaKartta(paalle) {
+  kp.soi = paalle;
+  $("kp-toista").innerHTML = paalle ? IKONI_TAUKO : IKONI_TOISTA;
+  $("kp-toista").title = paalle ? "Pysäytä animaatio" : "Toista animaatio";
+  $("kp-toista").setAttribute("aria-label", $("kp-toista").title);
+  clearTimeout(kpToistoAjastin);
+  if (paalle) {
+    if (kp.kartta) kp.kartta.closePopup();
+    kpAskel(kp.h >= KP_TUNNIT ? 0 : 450);
+  }
+}
+function kpAskel(viive) {
+  kpToistoAjastin = setTimeout(async () => {
+    if (!kp.soi || !kp.auki) return;
+    await asetaHetki(kp.h >= KP_TUNNIT ? -KP_TUNNIT : kp.h + 1, true);
+    if (kp.soi) kpAskel(kp.h >= KP_TUNNIT ? 1500 : 450);
+  }, viive);
+}
+$("kp-toista").addEventListener("click", () => toistaKartta(!kp.soi));
 function asetaHetki(h, heti = false) {
   kp.h = h;
   $("kp-liuku").value = h;
@@ -2218,9 +2370,10 @@ function asetaHetki(h, heti = false) {
   paivitaTutkakerros();
   piirraKarttaSuosikit();
   clearTimeout(kp.ajastin);
-  kp.ajastin = setTimeout(naytaHetki, heti ? 0 : 220);
+  if (heti) return naytaHetki();
+  kp.ajastin = setTimeout(naytaHetki, 220);
 }
-$("kp-liuku").addEventListener("input", e => { if (kp.kartta) { kp.kartta.closePopup(); asetaHetki(+e.target.value); } });
+$("kp-liuku").addEventListener("input", e => { if (kp.kartta) { toistaKartta(false); kp.kartta.closePopup(); asetaHetki(+e.target.value); } });
 
 // Suosikkipaikan sää nyt: Ilmatieteenlaitoksen ennuste kuluvalle tunnille, muuten Yr.
 async function nykySaa(p) {
@@ -2337,11 +2490,14 @@ async function avaaKartta() {
   paivitaKarttaMerkit();
   kp.naytetyt = [];
   kp.hetki = null;
+  piirraAsteikko();
+  toistaKartta(false);
   asetaHetki(0, true);
   haeSuosikkienSaat();
 }
 function suljeKartta() {
   if (!kp.auki) return;
+  toistaKartta(false);
   kp.auki = false;
   kp.nro++;
   paneeli.classList.remove("auki", "vedetaan");
