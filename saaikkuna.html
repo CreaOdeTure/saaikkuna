@@ -122,6 +122,7 @@ footer a{color:var(--acc)}
 .havainto b{font-size:20px;font-variant-numeric:tabular-nums}
 .havainto small{display:block;font-size:12px;color:var(--mu)}
 .havainto .pieni{font-size:12px;color:var(--mu);font-weight:400}
+.havainto b.vanha{font-size:inherit;color:var(--ero);font-weight:700}
 .havainto .lumiarvo{display:block;font-size:20px;font-weight:600;margin-top:2px}
 .kertyma{margin:4px 2px 14px}
 .kertyma .otsikko2{margin:0 0 4px}
@@ -133,7 +134,6 @@ footer a{color:var(--acc)}
 .kertyma tr.yht td{font-weight:600;background:#f6f8fb;border-bottom:0}
 .kertyma .rivinimi{width:3.2em;text-align:left;padding-left:6px;font-size:11px;font-weight:400;color:var(--mu)}
 .kertyma .yksikko{width:2.4em;text-align:left;padding-left:2px;font-size:12px;font-weight:400;color:var(--mu)}
-.kertyma .selitys{font-size:12px;color:var(--mu);margin:5px 2px 0;line-height:1.4}
 .tuotekuva{display:block;width:100%;max-width:560px;height:auto;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:#f6f7f8}
 .otsikko2{font-size:15px;font-weight:600;margin:16px 2px 6px}
 .asemavalinta{font:inherit;font-size:14px;height:34px;border:1.5px solid #c5cbd2;border-radius:8px;background:#fff;padding:0 6px;color:var(--ink);max-width:100%}
@@ -1612,14 +1612,16 @@ async function haeLumi() {
     }
     if (nro !== lumiNro) return;
     if (!asemat.length) {
-      naytaKertyma(p, nro);
+      naytaKertyma(p, nro, null);
       $("lumitieto").innerHTML = `Lähistöltä ei löytynyt lumensyvyyshavaintoja.<small>Ilmatieteenlaitos mittaa lumensyvyyttä vain Suomessa.</small>`;
       return;
     }
     const a = asemat[0], d = new Date(a.t);
-    naytaKertyma(p, nro);
+    naytaKertyma(p, nro, mittausaika(a.t));
     const arvo = a.arvo < 0 ? "Ei lunta" : `${Math.round(a.arvo)} cm`;
-    $("lumitieto").innerHTML = `<strong>${esc(a.nimi)}</strong> <span class="pieni">(${kmTeksti(a.km)} km, mitattu ${d.getUTCDate()}.${d.getUTCMonth() + 1}. aamulla)</span><span class="lumiarvo">${arvo}</span>`;
+    const vanha = new Date(a.t).toISOString().slice(0, 10) !== suomenPaiva();
+    const mitattu = `mitattu ${d.getUTCDate()}.${d.getUTCMonth() + 1}. aamulla`;
+    $("lumitieto").innerHTML = `<strong>${esc(a.nimi)}</strong> <span class="pieni">(${kmTeksti(a.km)} km, ${vanha ? `<b class="vanha" title="Tämän päivän mittaus ei ole vielä saatavilla">${mitattu}</b>` : mitattu})</span><span class="lumiarvo">${arvo}</span>`;
   } catch (e) {
     if (nro === lumiNro) $("lumitieto").textContent = "Lumensyvyyttä ei saatu: " + e.message;
   }
@@ -1644,25 +1646,60 @@ function mittausaika(t) {
   const siirto = +osat(new Date(keski), "Europe/Helsinki").hour - 12;
   return keski - (12 - 8 + siirto) * TUNTI;
 }
-// Tunnit [{t, cm}], joissa t on tunnin alku: mittauksesta nykyhetkeen havainnoista, siitä eteenpäin ennusteesta.
+const suomenPaiva = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", {timeZone: "Europe/Helsinki"});
+// Tutkan tuntisadekertymä (mm) tuntia T edeltävältä tunnilta, 2 × 2 km ruudun keskiarvona. Tutkan
+// pikseli on 1 × 1 km, joten paikan ympäriltä luetaan neljä pikseliä. Menneet arvot eivät muutu.
+const TUTKA_KERTYMA = "Radar:radar_finland_cappi_acrr1h";
+const tutkaSateet = new Map();
+async function tutkaSade(p, T) {
+  const avain = `${p.lat.toFixed(3)},${p.lon.toFixed(3)}|${T}`;
+  if (tutkaSateet.has(avain)) return tutkaSateet.get(avain);
+  const dLat = 1 / 111.32, dLon = 1 / (111.32 * Math.cos(p.lat * Math.PI / 180));
+  const bbox = [p.lat - dLat, p.lon - dLon, p.lat + dLat, p.lon + dLon].map(v => v.toFixed(5)).join();
+  const arvot = await Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(async ([i, j]) => {
+    const d = await haeJson(`${TUTKA_WMS}?service=WMS&version=1.3.0&request=GetFeatureInfo&layers=${TUTKA_KERTYMA}&query_layers=${TUTKA_KERTYMA}`
+      + `&styles=&crs=EPSG:4326&bbox=${bbox}&width=2&height=2&i=${i}&j=${j}&info_format=application/json&time=${new Date(T).toISOString()}`);
+    const v = d.features && d.features[0] && d.features[0].properties.GRAY_INDEX;
+    return Number.isFinite(v) && v >= 0 && v < 500 ? v : null;  // muut arvot: ei tutkadataa (kattavuuden ulkopuolella)
+  }));
+  const ok = arvot.filter(v => v != null), mm = ok.length ? ok.reduce((x, y) => x + y, 0) / ok.length : null;
+  tutkaSateet.set(avain, mm);
+  return mm;
+}
+function lahinAsema(asemat, p, ehto) {
+  let paras = null, km = KERTYMA_ASEMA_KM;
+  for (const s of asemat) {
+    if (!ehto(s)) continue;
+    const d = etaisyysKm(p.lat, p.lon, s.lat, s.lon);
+    if (d < km) { km = d; paras = s; }
+  }
+  return paras;
+}
+// Tunnit [{t, cm}], joissa t on tunnin alku. Mittauksesta nykyhetkeen: sademäärä tutkasta (varalla lähimmän
+// aseman sademittari) ja olomuoto lähimmän aseman säähavainnosta tai lämpötilasta. Siitä eteenpäin ennuste.
 async function lumiTunnit(p, M) {
   const a = alkuhetki(), tunnit = [];
-  if (M != null && M < a && a - M <= 72 * TUNTI) {
-    const alku = Math.floor(M / TUNTI) * TUNTI + TUNTI;
+  if (M != null && M < a) {
+    const alku = Math.max(Math.floor(M / TUNTI) * TUNTI, a - 72 * TUNTI);
     let puuttuu = false;
-    for (let T = alku; T <= a; T += TUNTI) if (!kp.ajat.has("h" + T)) puuttuu = true;
-    if (puuttuu) try { await haeHavaintoJakso(alku, a); } catch {}
-    for (let T = alku; T <= a; T += TUNTI) {
-      const e = kp.ajat.get("h" + T);
+    for (let T = alku + TUNTI; T <= a; T += TUNTI) if (!kp.ajat.has("h" + T)) puuttuu = true;
+    if (puuttuu) try { await haeHavaintoJakso(alku + TUNTI, a); } catch {}
+    const lumiset = [];
+    for (let t = alku; t < a; t += TUNTI) {
+      const e = kp.ajat.get("h" + (t + TUNTI));
       if (!e) continue;
-      // Lähin asema, jolla on tunnin sademäärä
-      let paras = null, km = KERTYMA_ASEMA_KM;
-      for (const s of e.asemat) {
-        if (s.sade == null) continue;
-        const d = etaisyysKm(p.lat, p.lon, s.lat, s.lon);
-        if (d < km) { km = d; paras = s; }
-      }
-      if (paras) tunnit.push({t: T - TUNTI, cm: paras.sade * lumiOsuus(paras.avain, paras.lampo) * LUMI_CM_MM});
+      const sa = lahinAsema(e.asemat, p, s => s.lampo != null), mi = lahinAsema(e.asemat, p, s => s.sade != null);
+      const osuus = sa ? lumiOsuus(sa.avain, sa.lampo) : 0;
+      if (osuus > 0) lumiset.push({t, osuus, varalla: mi ? mi.sade : null});
+    }
+    // Tutkaa kysytään vain tunneilta, joina on voinut sataa lunta (neljä tuntia kerrallaan).
+    for (let i = 0; i < lumiset.length; i += 4) {
+      const era = lumiset.slice(i, i + 4);
+      const mm = await Promise.all(era.map(h => tutkaSade(p, h.t + TUNTI).catch(() => null)));
+      era.forEach((h, k) => {
+        const sade = mm[k] ?? h.varalla;
+        if (sade != null) tunnit.push({t: h.t, cm: sade * h.osuus * LUMI_CM_MM});
+      });
     }
   }
   const ajat = await fmiKysely(FMI_POHJOISMAAT, "Temperature,Precipitation1h,WeatherSymbol3", p, (KERTYMA_PAIVAT + 1) * 24);
@@ -1676,10 +1713,12 @@ async function lumiTunnit(p, M) {
   return tunnit;
 }
 const cmTeksti = cm => cm < 0.05 ? "0" : (Math.round(cm * 10) / 10).toString().replace(".", ",");
-// Kuluvan päivän kertymä alkaa aamun lumensyvyysmittauksesta (klo 8): sitä ennen satanut lumi näkyy jo mitatussa syvyydessä.
-async function naytaKertyma(p, nro) {
+// Kertymä alkaa viimeisimmästä lumensyvyysmittauksesta (aamulla klo 8): sitä ennen satanut lumi näkyy jo
+// mitatussa syvyydessä. Jos tämän päivän mittaus puuttuu, ensimmäinen sarake kattaa ajan edellisestä mittauksesta (esim. "to-pe").
+async function naytaKertyma(p, nro, mitattu) {
   const tz = p.tz || "Europe/Helsinki";
-  const M = mittausaika(Date.parse(new Date().toLocaleDateString("sv-SE", {timeZone: "Europe/Helsinki"})));
+  const tanaan8 = mittausaika(Date.parse(suomenPaiva()));
+  const M = mitattu != null && mitattu < tanaan8 ? Math.max(mitattu, alkuhetki() - 72 * TUNTI) : tanaan8;
   try {
     const tunnit = await lumiTunnit(p, M);
     if (nro !== lumiNro) return;
@@ -1693,11 +1732,12 @@ async function naytaKertyma(p, nro) {
       paivat.push({k, nimi: osat(new Date(t), tz).weekday.slice(0, 2), cm: 0, tunteja: 0});
     }
     for (const h of tunnit) {
-      const i = h.t < M ? -1 : indeksi.get(avain(h.t)) ?? -1;
+      const i = h.t < M ? -1 : indeksi.get(avain(h.t)) ?? (h.t < Date.now() ? 0 : -1);
       if (i < 0) continue;
       paivat[i].cm += Math.max(0, h.cm);
       paivat[i].tunteja++;
     }
+    if (avain(M) !== paivat[0].k) paivat[0].nimi = `${osat(new Date(M), tz).weekday.slice(0, 2)}-${paivat[0].nimi}`;
     let yht = 0;
     const solut = paivat.map(d => {
       if (!d.tunteja) return ["<td class=\"nolla\">–</td>", "<td class=\"nolla\">–</td>"];
@@ -1707,8 +1747,7 @@ async function naytaKertyma(p, nro) {
     $("lumikertyma").innerHTML = `<div class="otsikko2">${esc(p.nimi)} <span>– Ennustettu kertymä</span></div>`
       + `<table><tr><th class="rivinimi"></th>${paivat.map(d => `<th>${esc(d.nimi)}</th>`).join("")}<th class="yksikko"></th></tr>`
       + `<tr><td class="rivinimi">päivä</td>${solut.map(x => x[0]).join("")}<td class="yksikko">cm</td></tr>`
-      + `<tr class="yht"><td class="rivinimi">yht.</td>${solut.map(x => x[1]).join("")}<td class="yksikko">cm</td></tr></table>`
-      + `<p class="selitys">Uusi lumi tänään aamun mittauksen (klo 8) jälkeen ja tulevina päivinä: lumena sataneen veden määrä × 10 (1 mm vettä ≈ 1 cm lunta). Sulamista ja lumen painumista ei ole huomioitu. Lähteet: Ilmatieteenlaitoksen ennuste ja havainnot.</p>`;
+      + `<tr class="yht"><td class="rivinimi">yht.</td>${solut.map(x => x[1]).join("")}<td class="yksikko">cm</td></tr></table>`;
     $("lumikertyma").hidden = false;
   } catch {
     if (nro === lumiNro) $("lumikertyma").hidden = true;
