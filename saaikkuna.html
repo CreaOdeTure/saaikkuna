@@ -157,6 +157,22 @@ footer a{color:var(--acc)}
 .karttapaneeli.vedetaan{transition:none;visibility:visible}
 #kp-sulje{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 10px);width:40px;height:40px;padding:0;justify-content:center;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 6px #0005;color:var(--ink)}
 #kp-sulje svg{width:22px;height:22px}
+#kp-tasot{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 58px);right:calc(env(safe-area-inset-right) + 10px);width:40px;height:40px;padding:0;justify-content:center;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 6px #0005;color:var(--ink)}
+#kp-tasot[aria-expanded="true"]{background:var(--acc);color:#fff}
+#kp-tasot svg{width:22px;height:22px}
+.kp-tasovalikko{position:absolute;z-index:6;top:calc(env(safe-area-inset-top) + 58px);right:calc(env(safe-area-inset-right) + 58px);max-width:calc(100vw - 76px);max-height:calc(100% - 200px);overflow-y:auto;background:#fff;border-radius:10px;box-shadow:0 4px 18px #0004;padding:6px 4px 8px;font-size:14px}
+.kp-tasovalikko label{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 8px;cursor:pointer;line-height:1.25}
+.kp-tasovalikko input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--acc)}
+.kp-tv-otsikko{font-size:12px;font-weight:600;color:var(--mu);padding:6px 10px 2px}
+.kp-selite{background:#ffffffe6;border-radius:6px;box-shadow:0 1px 4px #0003;padding:5px 8px 4px;font-size:11px;color:var(--ink);min-width:170px;max-width:240px}
+.kp-selite b{display:block;font-size:12px;margin-bottom:3px}
+.kp-selite .palkki{height:9px;border-radius:2px;border:1px solid #0002}
+.kp-selite .arvot{position:relative;height:14px;margin-top:1px;color:var(--mu)}
+.kp-selite .arvot span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.kp-selite .arvot span:first-child{transform:none}
+.kp-selite .arvot span:last-child{transform:translateX(-100%)}
+.kv{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:1px;font-size:12px;font-weight:600;line-height:1;color:#111418;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;pointer-events:none}
+.kv svg{width:22px;height:22px;filter:drop-shadow(0 0 1px #fff)}
 #paikkakartta{flex:1;background:#eceef0;z-index:0}
 #paikkakartta .leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.45}
 #paikkakartta .leaflet-popup-content button{height:36px;margin-top:6px;font-size:14px;background:var(--acc);border-color:var(--acc);color:#fff}
@@ -289,6 +305,21 @@ footer a{color:var(--acc)}
 <div class="karttapaneeli" id="karttapaneeli" role="dialog" aria-modal="true" aria-label="Valitse paikka kartalta" aria-hidden="true">
   <div id="paikkakartta"></div>
   <button type="button" id="kp-sulje" title="Sulje" aria-label="Sulje kartta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button type="button" id="kp-tasot" title="Karttatasot" aria-label="Karttatasot" aria-expanded="false" aria-controls="kp-tasovalikko"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg></button>
+  <div class="kp-tasovalikko" id="kp-tasovalikko" role="dialog" aria-label="Karttatasot" hidden>
+    <div class="kp-tv-otsikko">Näytä kartalla</div>
+    <label><input type="checkbox" data-taso="ennusteet"> Paikalliset ennusteet ja havainnot</label>
+    <label><input type="checkbox" data-taso="tutka"> Sadetutka</label>
+    <label><input type="checkbox" data-taso="vrkaika"> Vuorokaudenaika</label>
+    <div class="kp-tv-otsikko">Väritys</div>
+    <label><input type="radio" name="kp-kentta" value=""> Ei väritystä</label>
+    <label><input type="radio" name="kp-kentta" value="lampo"> Lämpötila</label>
+    <label><input type="radio" name="kp-kentta" value="alin"> Vuorokauden alin lämpötila</label>
+    <label><input type="radio" name="kp-kentta" value="ylin"> Vuorokauden ylin lämpötila</label>
+    <label><input type="radio" name="kp-kentta" value="sade5"> Sademäärä, edelliset 5 vrk</label>
+    <label><input type="radio" name="kp-kentta" value="lumi"> Lumensyvyys</label>
+    <label><input type="radio" name="kp-kentta" value="tuuli"> Tuuli</label>
+  </div>
   <div class="kp-ala" id="kp-ala">
     <div class="kp-kahva"></div>
     <div class="kp-liukurivi">
@@ -2287,7 +2318,7 @@ function viimeistele(s) {
 function muistiin(avain, arvo) {
   kp.ajat.delete(avain);
   kp.ajat.set(avain, arvo);
-  if (kp.ajat.size > (TYOPOYTA ? 400 : 40)) kp.ajat.delete(kp.ajat.keys().next().value);
+  if (kp.ajat.size > (TYOPOYTA ? 400 : 150)) kp.ajat.delete(kp.ajat.keys().next().value);
   return arvo;
 }
 // Havaintorivit asemittain: kunkin aseman uusin lämpötilahavainto ja uusin sademäärä (edeltävä tunti).
@@ -2407,12 +2438,30 @@ function harvenna() {
   const b = k.getBounds().pad(0.1), varatut = [];
   for (const s of suosikit) { const p = k.latLngToContainerPoint([s.lat, s.lon]); varatut.push([p.x, p.y - 26, 52, 36]); }
   kp.asemaKerros.clearLayers();
-  for (const s of kp.naytetyt) {
+  kp.arvoKerros.clearLayers();
+  // Tuulinuolet ennen paikallisia ennusteita, muiden väritysten arvot niiden väleihin
+  const laji = kp.tasot.kentta;
+  if (laji === "tuuli") kenttaArvot(b, varatut);
+  if (kp.tasot.ennusteet) for (const s of kp.naytetyt) {
     if (!b.contains([s.lat, s.lon])) continue;
     const p = k.latLngToContainerPoint([s.lat, s.lon]);
     if (varatut.some(([x, y, dx, dy]) => Math.abs(x - p.x) < dx && Math.abs(y - p.y) < dy)) continue;
     varatut.push([p.x, p.y, 42, s.sade >= 0.05 ? 50 : 44]);
     kp.asemaKerros.addLayer(asemaMerkki(s));
+  }
+  if (laji !== "tuuli" && !(laji === "lampo" && kp.tasot.ennusteet)) kenttaArvot(b, varatut);
+}
+function kenttaArvot(b, varatut) {
+  const k = kp.kartta, laji = kp.tasot.kentta, K = KENTAT[laji];
+  if (!K) return;
+  for (const q of kp.kenttaPisteet) {
+    if (!b.contains([q.lat, q.lon])) continue;
+    const p = k.latLngToContainerPoint([q.lat, q.lon]), lev = laji === "tuuli" ? 40 : 34;
+    if (varatut.some(([x, y, dx, dy]) => Math.abs(x - p.x) < (dx + lev) / 2 && Math.abs(y - p.y) < dy / 2 + 10)) continue;
+    varatut.push([p.x, p.y, lev, 22]);
+    const nuolet = laji === "tuuli" && Number.isFinite(q.suunta) && q.v >= 0.5 ? nuoli((q.suunta + 180) % 360, q.v) : "";
+    kp.arvoKerros.addLayer(L.marker([q.lat, q.lon], {interactive: false, keyboard: false,
+      icon: L.divIcon({className: "", iconSize: null, html: `<div class="kv">${nuolet}${K.teksti(q.v)}</div>`})}));
   }
 }
 const kpAika = () => kp.h === 0 ? null : alkuhetki() + kp.h * TUNTI;
@@ -2432,6 +2481,7 @@ async function naytaHetki() {
     const d = kp.h > 0 ? await haeEnnusteet(T) : await haeHavainnot(T);
     if (nro !== kp.aikaNro || !kp.auki) return;
     kp.naytetyt = d.asemat;
+    paivitaKentta();
     kp.hetki = d;
     harvenna();
     piirraKarttaSuosikit();
@@ -2473,6 +2523,8 @@ function naytaTutkataso(t) {
 async function paivitaTutkakerros() {
   const k = kp.kartta;
   if (!k) return;
+  k.getPane("tutkataso").style.display = kp.tasot.tutka ? "" : "none";
+  if (!kp.tasot.tutka) return;
   if (kp.h > 0) { kp.tutkaTavoite = null; for (const t of kp.tutkat || []) t.setOpacity(0); return; }
   let t = kpAika();
   if (t == null) try { t = await uusinTutkaAika(); } catch { t = Math.floor((Date.now() - 15 * 60e3) / 300e3) * 300e3; }
@@ -2495,7 +2547,7 @@ async function paivitaTutkakerros() {
 // Työpöytäsovelluksessa näkyvän alueen tutkakuvat haetaan taustalla kaikille menneille tunneille.
 let tutkaEsiAjastin = null, tutkaEsiNro = 0;
 function esilataaTutka() {
-  if (!TYOPOYTA || !kp.tutkat || !kp.auki) return;
+  if (!TYOPOYTA || !kp.tutkat || !kp.auki || !kp.tasot.tutka) return;
   clearTimeout(tutkaEsiAjastin);
   const nro = ++tutkaEsiNro;
   tutkaEsiAjastin = setTimeout(async () => {
@@ -2525,6 +2577,8 @@ const SAVY_RUUTU = 16;
 function savyta() {
   const k = kp.kartta;
   if (!k || !kp.savy) return;
+  k.getPane("savytaso").style.display = kp.tasot.vrkaika ? "" : "none";
+  if (!kp.tasot.vrkaika) return;
   const koko = k.getSize(), reuna = koko.multiplyBy(0.3).round(), A = SAVY_RUUTU;
   const W = koko.x + 2 * reuna.x, H = koko.y + 2 * reuna.y, w = Math.ceil(W / A) + 1, h = Math.ceil(H / A) + 1;
   const pieni = kp.savyPieni || (kp.savyPieni = document.createElement("canvas"));
@@ -2535,7 +2589,7 @@ function savyta() {
     const el = auringonKorkeus(d, Math.max(-89.9, Math.min(89.9, ll.lat)), ll.lng);
     const yo = 1 - Math.max(0, Math.min(1, (el + 12) / 13));  // 0 = aurinko yli 1° horisontin yllä, 1 = yli 12° alla
     const i = 4 * (y * w + x);
-    kuva.data[i] = 14; kuva.data[i + 1] = 24; kuva.data[i + 2] = 46; kuva.data[i + 3] = Math.round(yo * 0.5 * 255);
+    kuva.data[i] = 14; kuva.data[i + 1] = 24; kuva.data[i + 2] = 46; kuva.data[i + 3] = Math.round(yo * (KENTAT[kp.tasot.kentta] ? 0.3 : 0.5) * 255);  // värityksen kanssa kevyempi
   }
   pc.putImageData(kuva, 0, 0);
   const c = kp.savy;
@@ -2683,10 +2737,19 @@ function luoPaikkakartta() {
   k.createPane("nimet");
   Object.assign(k.getPane("nimet").style, {zIndex: 450, pointerEvents: "none"});
   L.tileLayer(esri + "Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, pane: "nimet"}).addTo(k);
+  k.createPane("kenttataso");
+  // Väritys sekoitetaan taustakarttaan (multiply), jolloin vesistöt ja maasto näkyvät värin läpi
+  // ja paikannimet ja rajat jäävät sen päälle.
+  Object.assign(k.getPane("kenttataso").style, {zIndex: 240, pointerEvents: "none", mixBlendMode: "multiply"});  // yön varjon alla
+  kp.kenttaKangas = L.DomUtil.create("canvas", "leaflet-zoom-hide", k.getPane("kenttataso"));
   kp.asemaKerros = L.layerGroup().addTo(k);
+  kp.arvoKerros = L.layerGroup().addTo(k);
   kp.suosikkiKerros = L.layerGroup().addTo(k);
-  k.on("moveend", () => { harvenna(); savyta(); esilataaTutka(); });
-  k.on("resize", savyta);
+  kp.seliteOhjain = L.control({position: "bottomleft"});
+  kp.seliteOhjain.onAdd = () => { const d = L.DomUtil.create("div", "kp-selite"); d.id = "kp-selite"; d.hidden = true; return d; };
+  kp.seliteOhjain.addTo(k);
+  k.on("moveend", () => { harvenna(); savyta(); piirraKentta(); esilataaTutka(); });
+  k.on("resize", () => { savyta(); piirraKentta(); });
   k.on("click", karttaKlikkaus);
 }
 async function avaaKartta() {
@@ -2762,6 +2825,192 @@ for (const osa of [$("kp-ala")]) {
   });
   osa.addEventListener("touchcancel", () => { sulkuVeto = null; paneeli.classList.remove("vedetaan"); paneeli.style.transform = ""; });
 }
+
+
+/* ---------- Karttatasot ja väritykset ---------- */
+// Väritys interpoloidaan asemien arvoista (käänteisen etäisyyden painotus) ja häivytetään,
+// kun lähimpään asemaan on yli KENTTA_KM.
+const KARTTATASOT = "saaikkuna-karttatasot", KENTTA_KM = 55, KENTTA_HAIVYTYS = 30, KENTTA_PEITTO = 0.85;
+kp.tasot = {ennusteet: true, tutka: true, vrkaika: true, kentta: ""};
+try { Object.assign(kp.tasot, JSON.parse(localStorage.getItem(KARTTATASOT)) || {}); } catch {}
+kp.kenttaPisteet = []; kp.kenttaNro = 0; kp.vrkHav = new Map(); kp.minmax = new Map();
+const vaihtele = (asteikko, v) => {
+  if (v <= asteikko[0][0]) return heksa(asteikko[0][1]);
+  for (let i = 1; i < asteikko.length; i++) {
+    const [v1, c1] = asteikko[i], [v0, c0] = asteikko[i - 1];
+    if (v <= v1) { const s = (v - v0) / (v1 - v0), a = heksa(c0), b = heksa(c1); return a.map((x, j) => Math.round(x + (b[j] - x) * s)); }
+  }
+  return heksa(asteikko[asteikko.length - 1][1]);
+};
+const astetta = v => `${String(Math.round(v)).replace("-", "−")}°`;
+const SADE5_VARIT = [[0.5, "#e3eefc"], [5, "#b4d2f6"], [10, "#80b2ee"], [20, "#4a8be0"], [40, "#2462bf"], [80, "#0f3d86"]];
+const LUMI_VARIT = [[1, "#ece8fa"], [10, "#cfc4f1"], [25, "#ad9be3"], [50, "#8a6ecf"], [75, "#6a4bb3"], [100, "#4a2a8a"]];
+const TUULI_VARIT = [[0, "#eef6f0"], [3, "#cbe8c4"], [6, "#8fd08b"], [9, "#f4dc6a"], [12, "#f4a141"], [15, "#e2553b"], [20, "#a01a3c"]];
+const KENTAT = {
+  lampo: {nimi: "Lämpötila", yks: "°C", asteikko: LAMPOVARIT, vari: v => heksa(lampovari(v)), teksti: astetta, merkit: [-20, -10, 0, 10, 20, 30]},
+  alin: {nimi: "Alin lämpötila", yks: "°C", asteikko: LAMPOVARIT, vari: v => heksa(lampovari(v)), teksti: astetta, merkit: [-20, -10, 0, 10, 20, 30]},
+  ylin: {nimi: "Ylin lämpötila", yks: "°C", asteikko: LAMPOVARIT, vari: v => heksa(lampovari(v)), teksti: astetta, merkit: [-20, -10, 0, 10, 20, 30]},
+  sade5: {nimi: "Sademäärä 5 vrk", yks: "mm", asteikko: SADE5_VARIT, vari: v => vaihtele(SADE5_VARIT, v), alfa: v => Math.min(1, Math.max(0, (v - 0.2) / 1.8)), teksti: v => v < 10 ? luku(v) : String(Math.round(v)), merkit: [0, 20, 40, 60, 80]},
+  lumi: {nimi: "Lumensyvyys", yks: "cm", asteikko: LUMI_VARIT, vari: v => vaihtele(LUMI_VARIT, v), alfa: v => Math.min(1, Math.max(0, (v - 0.5) / 2.5)), teksti: v => String(Math.round(v)), merkit: [0, 25, 50, 75, 100]},
+  tuuli: {nimi: "Tuulen nopeus", yks: "m/s", asteikko: TUULI_VARIT, vari: v => vaihtele(TUULI_VARIT, v), teksti: v => String(Math.round(v)), merkit: [0, 5, 10, 15, 20]},
+};
+function naytaSelite(otsikko) {
+  const d = $("kp-selite"), K = KENTAT[kp.tasot.kentta];
+  if (!d) return;
+  d.hidden = !K;
+  if (!K) return;
+  const a = K.asteikko, v0 = K.merkit[0], v1 = K.merkit[K.merkit.length - 1], pos = v => ((v - v0) / (v1 - v0) * 100).toFixed(1);
+  const liuku = a.filter(([v]) => v >= v0 && v <= v1).map(([v, c]) => `${c} ${pos(v)}%`).join(",");
+  d.innerHTML = `<b>${esc(otsikko)}</b><div class="palkki" style="background:linear-gradient(90deg,${liuku})"></div>`
+    + `<div class="arvot">${K.merkit.map(v => `<span style="left:${pos(v)}%">${String(v).replace("-", "−").replace(".", ",")}</span>`).join("")}</div>`;
+  d.querySelector(".arvot").lastElementChild.insertAdjacentText("beforeend", " " + K.yks);
+}
+// Vuorokausihavainnot koko Suomesta (sademäärä tai lumensyvyys), välimuistissa tunnin.
+async function haeVrkHavainnot(param, paivia) {
+  const vanha = kp.vrkHav.get(param);
+  if (vanha && Date.now() - vanha.haettu < 60 * 60e3) return vanha;
+  const t1 = Date.parse(suomenPaiva());
+  const {nimet, rivit} = await haeMonipiste(`${FMI_URL}?service=WFS&version=2.0.0&request=getFeature&storedquery_id=fmi::observations::weather::daily::multipointcoverage`
+    + `&bbox=${SUOMI.join()}&parameters=${param}&starttime=${iso(t1 - paivia * VRK)}&endtime=${iso(t1)}`, 1);
+  const asemat = new Map();
+  for (const {lat, lon, t, v} of rivit) {
+    if (!Number.isFinite(v[0])) continue;
+    const k = kAvain(lat, lon);
+    if (!asemat.has(k)) asemat.set(k, {lat, lon, nimi: nimet.get(k), arvot: new Map()});
+    asemat.get(k).arvot.set(t, Math.max(0, v[0]));  // −1 = ei sadetta / ei lunta
+  }
+  const tulos = {asemat: [...asemat.values()], haettu: Date.now()};
+  kp.vrkHav.set(param, tulos);
+  return tulos;
+}
+async function sade5Pisteet() {
+  const {asemat} = await haeVrkHavainnot("rrday", 7);
+  const ajat = [...new Set(asemat.flatMap(a => [...a.arvot.keys()]))].sort((a, b) => a - b);
+  // Viisi viimeisintä vuorokautta, joilta on mittauksia (tämän päivän sademäärä valmistuu vasta huomenna aamulla)
+  const paivat = ajat.filter(t => asemat.filter(a => a.arvot.has(t)).length > asemat.length / 2).slice(-5);
+  const pisteet = asemat.filter(a => paivat.every(t => a.arvot.has(t))).map(a => ({lat: a.lat, lon: a.lon, v: paivat.reduce((x, t) => x + a.arvot.get(t), 0)}));
+  const pv = t => { const d = new Date(t); return `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`; };
+  return {pisteet, otsikko: paivat.length ? `Sademäärä ${pv(paivat[0])}–${pv(paivat[paivat.length - 1])}` : "Sademäärä 5 vrk"};
+}
+async function lumiPisteet() {
+  const {asemat} = await haeVrkHavainnot("snow", 4);
+  const uusin = Math.max(...asemat.flatMap(a => [...a.arvot.keys()]));
+  const pisteet = asemat.map(a => {
+    const t = Math.max(...a.arvot.keys());
+    return t >= uusin - VRK ? {lat: a.lat, lon: a.lon, v: a.arvot.get(t)} : null;
+  }).filter(Boolean);
+  const d = new Date(uusin);
+  return {pisteet, otsikko: `Lumensyvyys ${d.getUTCDate()}.${d.getUTCMonth() + 1}. aamulla`};
+}
+// Vuorokauden alin ja ylin lämpötila asemittain tuntiarvoista: menneet tunnit havainnoista, tulevat ennusteesta.
+async function minMaxPisteet(laji) {
+  const d = new Date(kpAika() ?? Date.now());
+  d.setHours(0, 0, 0, 0);
+  const pv = +d, a = alkuhetki(), avain = "mm" + pv, vanha = kp.minmax.get(avain);
+  let tulos = vanha && Date.now() - vanha.haettu < 30 * 60e3 ? vanha : null;
+  if (!tulos) {
+    const tunnit = [];
+    for (let T = pv; T < pv + 24 * TUNTI; T += TUNTI) tunnit.push(T);
+    const men = tunnit.filter(T => T <= a), tul = tunnit.filter(T => T > a);
+    if (men.some(T => !kp.ajat.has("h" + T))) await haeHavaintoJakso(men[0], men[men.length - 1]);
+    if (tul.some(T => !kp.ajat.has("e" + T))) await haeEnnusteJakso(tul[0], tul[tul.length - 1]);
+    const asemat = new Map();
+    for (const T of tunnit) {
+      const e = kp.ajat.get((T <= a ? "h" : "e") + T);
+      if (!e) continue;
+      for (const s of e.asemat) {
+        if (!Number.isFinite(s.lampo)) continue;
+        const k = kAvain(+s.lat.toFixed(3), +s.lon.toFixed(3));
+        let x = asemat.get(k);
+        if (!x) asemat.set(k, x = {lat: s.lat, lon: s.lon, min: Infinity, max: -Infinity, n: 0});
+        x.min = Math.min(x.min, s.lampo); x.max = Math.max(x.max, s.lampo); x.n++;
+      }
+    }
+    tulos = {asemat: [...asemat.values()].filter(x => x.n >= 12), haettu: Date.now(),
+      lisa: !men.length ? ", ennuste" : tul.length ? ", osin ennuste" : ""};
+    kp.minmax.set(avain, tulos);
+  }
+  return {pisteet: tulos.asemat.map(x => ({lat: x.lat, lon: x.lon, v: laji === "alin" ? x.min : x.max})),
+    otsikko: `${KENTAT[laji].nimi} ${VKP[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.${tulos.lisa}`};
+}
+async function paivitaKentta() {
+  const nro = ++kp.kenttaNro, laji = kp.tasot.kentta, K = KENTAT[laji];
+  if (!kp.kartta) return;
+  let pisteet = [], otsikko = K ? K.nimi : "";
+  if (K) try {
+    if (laji === "lampo" || laji === "tuuli") {
+      const v = laji === "lampo" ? s => s.lampo : s => s.tuuli;
+      pisteet = kp.naytetyt.filter(s => Number.isFinite(v(s))).map(s => ({lat: s.lat, lon: s.lon, v: v(s), suunta: s.tuulesta}));
+      otsikko += kp.h ? ` ${aikaTeksti(kpAika())}` : " nyt";
+    } else {
+      const r = laji === "sade5" ? await sade5Pisteet() : laji === "lumi" ? await lumiPisteet() : await minMaxPisteet(laji);
+      pisteet = r.pisteet; otsikko = r.otsikko;
+    }
+  } catch { otsikko += " – tietoja ei saatu"; }
+  if (nro !== kp.kenttaNro) return;
+  kp.kenttaPisteet = pisteet;
+  piirraKentta();
+  naytaSelite(otsikko);
+  harvenna();
+}
+function piirraKentta() {
+  const k = kp.kartta, c = kp.kenttaKangas, K = KENTAT[kp.tasot.kentta];
+  if (!k || !c) return;
+  const koko = k.getSize(), reuna = koko.multiplyBy(0.2).round(), A = 6;
+  const W = koko.x + 2 * reuna.x, H = koko.y + 2 * reuna.y;
+  c.width = W; c.height = H;
+  L.DomUtil.setPosition(c, k.containerPointToLayerPoint([-reuna.x, -reuna.y]));
+  if (!K || !kp.kenttaPisteet.length) return;
+  const keski = k.getCenter(), m = k.latLngToContainerPoint(keski);
+  const kmPx = k.distance(k.containerPointToLatLng([m.x - 50, m.y]), k.containerPointToLatLng([m.x + 50, m.y])) / 100 / 1000;
+  const pp = kp.kenttaPisteet.map(q => { const p = k.latLngToContainerPoint([q.lat, q.lon]); return [p.x + reuna.x, p.y + reuna.y, q.v]; });
+  const w = Math.ceil(W / A) + 1, h = Math.ceil(H / A) + 1, pieni = kp.kenttaPieni || (kp.kenttaPieni = document.createElement("canvas"));
+  pieni.width = w; pieni.height = h;
+  const pc = pieni.getContext("2d"), kuva = pc.createImageData(w, h), raja = (KENTTA_KM + KENTTA_HAIVYTYS) / kmPx;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = x * A, Y = y * A;
+    let sw = 0, sv = 0, lahin = Infinity, tarkka = null;
+    for (const [px, py, v] of pp) {
+      const dx = px - X, dy = py - Y, d2 = dx * dx + dy * dy;
+      if (d2 < lahin) lahin = d2;
+      if (d2 < 1) { tarkka = v; continue; }
+      const wt = 1 / (d2 * d2 ** 0.25);  // painotus etäisyyden potenssiin 2,5
+      sw += wt; sv += wt * v;
+    }
+    const dkm = Math.sqrt(lahin) * kmPx;
+    if (Math.sqrt(lahin) > raja) continue;
+    const arvo = tarkka ?? sv / sw, vari = K.vari(arvo);
+    const i = 4 * (y * w + x), peitto = Math.max(0, Math.min(1, (KENTTA_KM + KENTTA_HAIVYTYS - dkm) / KENTTA_HAIVYTYS)) * (K.alfa ? K.alfa(arvo) : 1);
+    kuva.data[i] = vari[0]; kuva.data[i + 1] = vari[1]; kuva.data[i + 2] = vari[2]; kuva.data[i + 3] = Math.round(peitto * KENTTA_PEITTO * 255);
+  }
+  pc.putImageData(kuva, 0, 0);
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(pieni, -A / 2, -A / 2, w * A, h * A);
+}
+// Tasovalikko
+function synkronoiTasot() {
+  for (const i of document.querySelectorAll("#kp-tasovalikko [data-taso]")) i.checked = !!kp.tasot[i.dataset.taso];
+  for (const i of document.querySelectorAll('#kp-tasovalikko [name="kp-kentta"]')) i.checked = i.value === (kp.tasot.kentta || "");
+}
+function avaaTasovalikko(auki) {
+  $("kp-tasovalikko").hidden = !auki;
+  $("kp-tasot").setAttribute("aria-expanded", String(auki));
+  if (auki) synkronoiTasot();
+}
+$("kp-tasot").addEventListener("click", e => { e.stopPropagation(); avaaTasovalikko($("kp-tasovalikko").hidden); });
+document.addEventListener("pointerdown", e => { if (!$("kp-tasovalikko").hidden && !e.target.closest("#kp-tasovalikko,#kp-tasot")) avaaTasovalikko(false); });
+$("kp-tasovalikko").addEventListener("change", e => {
+  const i = e.target;
+  if (i.dataset.taso) kp.tasot[i.dataset.taso] = i.checked; else kp.tasot.kentta = i.value;
+  try { localStorage.setItem(KARTTATASOT, JSON.stringify(kp.tasot)); } catch {}
+  if (!kp.kartta) return;
+  if (i.dataset.taso === "tutka") paivitaTutkakerros();
+  else if (i.dataset.taso === "vrkaika") savyta();
+  else if (i.dataset.taso === "ennusteet") harvenna();
+  else { paivitaKentta(); savyta(); }
+});
 
 // Päivitys: kunkin välilehden tiedot haetaan uudelleen.
 async function paivitaNakyma() {
