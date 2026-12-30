@@ -192,6 +192,13 @@ footer a{color:var(--acc)}
 .sm div{display:flex;align-items:center;gap:3px}
 .sm svg.ik{width:26px;height:26px}
 .sm.valittu{border-color:var(--ero)}.sm.valittu::after{border-top-color:var(--ero)}
+.sr,.ts{display:flex;align-items:center;gap:3px}
+.ts svg{width:16px;height:16px;flex:none}
+.ts small{font-size:11px;line-height:13px;font-weight:600;color:#3A4550;white-space:nowrap}
+.ts small.mm{color:#1450A8;margin-left:2px}
+.ps{display:flex;align-items:center;gap:8px;margin:4px 0 2px}
+.ps svg.ik{width:30px;height:30px}
+.ps b{font-size:12px;line-height:16px;padding:0 4px;border-radius:4px;border:1px solid #0003;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hm small{font-size:11px;line-height:13px;font-weight:600;color:#1450A8;background:#ffffffd9;border-radius:3px;padding:0 3px;margin-top:1px;white-space:nowrap}
 .kp-liukurivi{display:flex;align-items:flex-start;gap:10px}
 #kp-toista{width:40px;height:40px;padding:0;justify-content:center;flex:none;border-radius:50%;margin-top:-4px}
@@ -314,6 +321,7 @@ footer a{color:var(--acc)}
   <button type="button" id="kp-tasot" title="Karttatasot" aria-label="Karttatasot" aria-expanded="false" aria-controls="kp-tasovalikko"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg></button>
   <div class="kp-tasovalikko" id="kp-tasovalikko" role="dialog" aria-label="Karttatasot" hidden>
     <div class="kp-tv-otsikko">Näytä kartalla</div>
+    <label><input type="checkbox" data-taso="suosikit"> Suosikit</label>
     <label><input type="checkbox" data-taso="ennusteet"> Paikalliset ennusteet ja havainnot</label>
     <label><input type="checkbox" data-taso="tutka"> Sadetutka</label>
     <label><input type="checkbox" data-taso="vrkaika"> Vuorokaudenaika</label>
@@ -390,6 +398,16 @@ function yrTeksti(p) {
   if (YR_TEKSTIT[p]) return YR_TEKSTIT[p];
   if (p.includes("thunder")) return p.includes("showers") ? "Ukkoskuuroja" : "Ukkosta";
   return p;
+}
+// Open-Meteon (WMO) sääkoodi säätunnukseksi.
+function wmoAvain(k) {
+  if (k == null) return null;
+  if (k <= 3) return [["selkea", "melkein", "puoli", "pilvi"][k], 0, false];
+  if (k === 45 || k === 48) return ["sumu", 0, false];
+  const t = {51: ["vesi", 1], 53: ["vesi", 1], 55: ["vesi", 2], 56: ["ranta", 1], 57: ["ranta", 2], 61: ["vesi", 1], 63: ["vesi", 2], 65: ["vesi", 3],
+    66: ["ranta", 1], 67: ["ranta", 2], 71: ["lumi", 1], 73: ["lumi", 2], 75: ["lumi", 3], 77: ["lumi", 1], 80: ["vesi", 1, 1], 81: ["vesi", 2, 1], 82: ["vesi", 3, 1],
+    85: ["lumi", 1, 1], 86: ["lumi", 3, 1], 95: ["ukkonen", 1, 1], 96: ["ukkonen", 2, 1], 99: ["ukkonen", 2, 1]}[k];
+  return t ? [t[0], t[1], !!t[2]] : null;
 }
 function arvioituSade(sade, lampo, kesto = 1) {
   if (sade == null || sade < 0.1) return ["Poutaa (pilvisyys ei tiedossa)", null];
@@ -575,14 +593,14 @@ async function fmiKysely(kysely, parametrit, p, tunteja = HAKU_PAIVIA * 24) {
   if (![...ajat.values()].some(d => d.Temperature != null)) throw new Error("ei dataa");
   return ajat;
 }
-async function haeFmi(p) {
+async function haeFmi(p, tunteja) {
   let ajat, lahde = "pohjoismaat";
   try {
-    ajat = await fmiKysely(FMI_POHJOISMAAT, "Temperature,WindSpeedMS,WindDirection,Precipitation1h,WeatherSymbol3", p);
+    ajat = await fmiKysely(FMI_POHJOISMAAT, "Temperature,WindSpeedMS,WindDirection,Precipitation1h,WeatherSymbol3", p, tunteja);
   } catch {
     // Pohjoismaiden ulkopuolella (tai virheessä) käytetään ECMWF-malliennustetta.
     lahde = "ecmwf";
-    try { ajat = await fmiKysely(FMI_ECMWF, "Temperature,WindUMS,WindVMS,Precipitation1h", p); }
+    try { ajat = await fmiKysely(FMI_ECMWF, "Temperature,WindUMS,WindVMS,Precipitation1h", p, tunteja); }
     catch { throw new Error("Ilmatieteenlaitoksella ei ole ennustetta tälle paikalle."); }
   }
   // Tunnit [T, T+1 h): lämpötila ja tuuli hetkellä T. FMI:n Precipitation1h ja sääsymboli
@@ -2504,7 +2522,7 @@ function esilataaKartta() {
         for (let T = alku; T <= loppu; T += TUNTI) if (!kp.ajat.has("h" + T)) puuttuu = true;
         if (puuttuu) await haeHavaintoJakso(alku, loppu);
       }
-      await Promise.all(suosikit.map(s => nykySaa(s)));
+      await Promise.all(suosikit.map(s => ennusteTunnit(s).catch(() => {})));
     } catch {} finally { esilataus = null; }
   })();
 }
@@ -2529,7 +2547,7 @@ function harvenna() {
   const k = kp.kartta;
   if (!k || !kp.auki) return;
   const b = k.getBounds().pad(0.1), varatut = [];
-  for (const s of suosikit) { const p = k.latLngToContainerPoint([s.lat, s.lon]); varatut.push([p.x, p.y - 26, 52, 36]); }
+  if (kp.tasot.suosikit) for (const s of suosikit) { const p = k.latLngToContainerPoint([s.lat, s.lon]); varatut.push([p.x, p.y - 34, 64, 52]); }
   kp.asemaKerros.clearLayers();
   kp.arvoKerros.clearLayers();
   // Tuulinuolet ennen paikallisia ennusteita, muiden väritysten arvot niiden väleihin
@@ -2736,43 +2754,75 @@ function asetaHetki(h, heti = false) {
   kpAikateksti(h === 0 && kp.hetki && kp.hetki.aika);
   savyta();
   paivitaTutkakerros();
-  piirraKarttaSuosikit();
+  haeSuosikkienSaat();
   clearTimeout(kp.ajastin);
   if (heti) return naytaHetki();
   kp.ajastin = setTimeout(naytaHetki, 220);
 }
 $("kp-liuku").addEventListener("input", e => { if (kp.kartta) { toistaKartta(false); kp.kartta.closePopup(); asetaHetki(+e.target.value); } });
 
-// Suosikkipaikan sää nyt: Ilmatieteenlaitoksen ennuste kuluvalle tunnille, muuten Yr.
-async function nykySaa(p) {
-  const k = kAvain(p.lat, p.lon), vanha = kp.saat.get(k);
-  if (vanha && Date.now() - vanha.haettu < 10 * 60e3) return vanha;
-  let r = null;
-  try {
-    const ajat = await fmiKysely(FMI_POHJOISMAAT, "Temperature,WeatherSymbol3", p, 1);
-    const m = new Map([...ajat].map(([aika, d]) => [Date.parse(aika), d])), a = alkuhetki();
-    const d = m.get(a) || {}, s = m.get(a + TUNTI) || {};
-    const koodi = s.WeatherSymbol3 == null ? null : Math.round(s.WeatherSymbol3);
-    if (d.Temperature != null) r = rivi(a, 1, p, d.Temperature, null, null, null, "", koodi ? fmiAvain(koodi) : null);
-  } catch {}
-  if (!r) try { r = (await haeYr(p))[0] || null; } catch {}
-  if (r) { r.haettu = Date.now(); r.svg = r.avain ? symboli(r.avain, r.yo, kuunVaihe(r.t + TUNTI / 2)) : ""; kp.saat.set(k, r); }
-  return r;
+// Paikan sää liukusäätimen hetkellä: nyt ja tulevat tunnit Ilmatieteenlaitoksen ennusteesta (muualla Yr),
+// menneet tunnit MET Nordicin analyysistä. Haut ovat muistissa lupauksina, jotta samaa ei haeta moneen kertaan.
+kp.ennSaat = new Map(); kp.metSaat = new Map();
+function muistettu(m, k, ika, hae) {
+  const v = m.get(k);
+  if (v && Date.now() - v.haettu < ika) return v.lupaus;
+  const lupaus = hae();
+  m.set(k, {lupaus, haettu: Date.now()});
+  lupaus.catch(() => { if (m.get(k) && m.get(k).lupaus === lupaus) m.delete(k); });
+  return lupaus;
 }
-// Suosikin sää valittuna hetkenä: nyt-hetkellä kuluvan tunnin ennuste, tulevaisuudessa ennuste, menneisyydessä ei säätä.
-function suosikinSaa(s) {
-  if (kp.h === 0) return kp.saat.get(kAvain(s.lat, s.lon));
-  if (kp.h > 0) return kp.hetki && kp.hetki.aika === kpAika() ? kp.hetki.suosikit.get(kAvain(s.lat, s.lon)) || null : undefined;
-  return null;
+function ennusteTunnit(p) {
+  return muistettu(kp.ennSaat, kAvain(p.lat, p.lon), 15 * 60e3, async () => {
+    const tunnit = new Map();
+    try {
+      const f = await haeFmi(p, KP_TUNNIT + 2);
+      for (const [t, x] of f.tunnit) tunnit.set(t, f.lahde === "ecmwf" ? {...x, avain: arvioituSade(x.sade, x.lampo)[1]} : x);
+    } catch {}
+    if (!tunnit.size) for (const r of await haeYr(p)) if (r.kesto === 1) tunnit.set(r.t, r);
+    return tunnit;
+  });
 }
+function metTunnit(p) {
+  return muistettu(kp.metSaat, kAvain(p.lat, p.lon), 30 * 60e3, async () => {
+    const v = await fetch(`${MN_URL}?latitude=${p.lat.toFixed(4)}&longitude=${p.lon.toFixed(4)}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code`
+      + "&models=metno_nordic&past_days=4&forecast_days=1&timezone=GMT&wind_speed_unit=ms");
+    const tunnit = new Map();
+    if (v.status === 400) return tunnit;  // mallin alueen ulkopuolella
+    if (!v.ok) throw new Error("MET Nordic " + v.status);
+    const h = (await v.json()).hourly;
+    // Sademäärä ja sääkoodi on merkitty tunnin loppuun: tunnin [t, t + 1 h) arvot luetaan ajalta t + 1 h.
+    h.time.forEach((s, i) => {
+      if (h.temperature_2m[i] == null) return;
+      tunnit.set(Date.parse(s + ":00Z"), {lampo: h.temperature_2m[i], tuuli: h.wind_speed_10m[i], tuulesta: h.wind_direction_10m[i],
+        sade: h.precipitation[i + 1] ?? null, avain: wmoAvain(h.weather_code[i + 1])});
+    });
+    return tunnit;
+  });
+}
+async function paikanSaa(p, T) {
+  const x = (await (T < alkuhetki() ? metTunnit(p) : ennusteTunnit(p))).get(T);
+  if (!x || x.lampo == null) return null;
+  const taivas = x.avain && (["selkea", "melkein", "puoli"].includes(x.avain[0]) || x.avain[2]), keski = T + TUNTI / 2;
+  return {...x, t: T, svg: x.avain ? symboli(x.avain, !!taivas && auringonKorkeus(new Date(keski), p.lat, p.lon) <= -0.833, kuunVaihe(keski)) : ""};
+}
+// Sää merkkiin: säätila ja lämpötila, alle tuuli (nuoli ja m/s) ja tunnin sademäärä.
+function saaHtml(r) {
+  const tuuli = Number.isFinite(r.tuuli) ? (r.tuuli >= 0.5 && Number.isFinite(r.tuulesta) ? nuoli((r.tuulesta + 180) % 360, r.tuuli) : "") + `<small>${Math.round(r.tuuli)} m/s</small>` : "";
+  const sade = r.sade != null ? `<small class="mm">${r.sade >= 0.05 ? luku(r.sade) : "0"} mm</small>` : "";
+  return `<div class="sr">${r.svg || ""}${lampoMerkki(r.lampo)}</div>${tuuli || sade ? `<div class="ts">${tuuli}${sade}</div>` : ""}`;
+}
+const hetkiAvain = (p, T) => kAvain(p.lat, p.lon) + "|" + T;
 function piirraKarttaSuosikit() {
   if (!kp.kartta) return;
   kp.suosikkiKerros.clearLayers();
+  if (!kp.tasot.suosikit) return;
+  const T = kpAika() ?? alkuhetki();
   for (const s of suosikit) {
-    const r = suosikinSaa(s);
-    const saa = r ? r.svg + lampoMerkki(r.lampo) + (kp.h > 0 ? sadeMerkki(r.sade) : "") : r === null ? "" : '<b style="border-color:transparent">…</b>';
+    const k = hetkiAvain(s, T), r = kp.saat.get(k);
+    const saa = r ? saaHtml(r) : kp.saat.has(k) ? "" : '<div><b style="border-color:transparent">…</b></div>';
     const icon = L.divIcon({className: "", iconSize: null,
-      html: `<div class="sm${samaPaikka(s, tila.valittu) ? " valittu" : ""}"><span>★ ${esc(s.otsikko)}</span>${saa ? `<div>${saa}</div>` : ""}</div>`});
+      html: `<div class="sm${samaPaikka(s, tila.valittu) ? " valittu" : ""}"><span>★ ${esc(s.otsikko)}</span>${saa}</div>`});
     L.marker([s.lat, s.lon], {icon, zIndexOffset: 1000, title: s.nimi})
       .on("click", () => valitseKartalta({nimi: s.nimi, lat: s.lat, lon: s.lon, tz: s.tz}))
       .addTo(kp.suosikkiKerros);
@@ -2780,33 +2830,48 @@ function piirraKarttaSuosikit() {
 }
 async function haeSuosikkienSaat() {
   piirraKarttaSuosikit();
-  await Promise.all(suosikit.map(s => nykySaa(s).then(() => { if (kp.auki && kp.h === 0) piirraKarttaSuosikit(); })));
+  if (!kp.tasot.suosikit) return;
+  const T = kpAika() ?? alkuhetki();
+  await Promise.all(suosikit.map(async s => {
+    const k = hetkiAvain(s, T);
+    if (kp.saat.has(k)) return;
+    let r = null;
+    try { r = await paikanSaa(s, T); } catch {}
+    kp.saat.set(k, r);
+    if (kp.auki && (kpAika() ?? alkuhetki()) === T) piirraKarttaSuosikit();
+  }));
 }
 
 function naytaValinta(ll, html, p) {
   const d = document.createElement("div");
-  d.innerHTML = html + "<br>";
+  d.innerHTML = html;
   const n = Object.assign(document.createElement("button"), {type: "button", textContent: "Näytä sää"});
   n.addEventListener("click", () => valitseKartalta(p));
-  d.append(n);
+  const w = document.createElement("div");
+  w.append(n);
+  d.append(w);
   return L.popup({maxWidth: 260}).setLatLng(ll).setContent(d).openOn(kp.kartta);
 }
+// Klikatun paikan nimi ja sää liukusäätimen hetkellä.
 async function karttaKlikkaus(e) {
-  const nro = ++kp.nro, {lat, lng: lon} = e.latlng;
+  const nro = ++kp.nro, {lat, lng: lon} = e.latlng, T = kpAika() ?? alkuhetki();
   const koord = `${lat.toFixed(3).replace(".", ",")}° N, ${lon.toFixed(3).replace(".", ",")}° E`;
-  L.popup().setLatLng(e.latlng).setContent("Haetaan paikan nimeä…").openOn(kp.kartta);
+  L.popup().setLatLng(e.latlng).setContent("Haetaan…").openOn(kp.kartta);
   const suomessa = lon >= SUOMI[0] && lat >= SUOMI[1] && lon <= SUOMI[2] && lat <= SUOMI[3];
-  const [nimi, tz] = await Promise.all([
+  const [nimi, tz, r] = await Promise.all([
     aikaraja(fmiPaikanNimi(lat, lon), 5000).catch(() => aikaraja(osmPaikanNimi(lat, lon), 5000)).catch(() => null),
     suomessa ? "Europe/Helsinki" : aikaraja(haeJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&timezone=auto&current=temperature_2m`), 5000)
-      .then(j => j.timezone).catch(() => Intl.DateTimeFormat().resolvedOptions().timeZone)]);
+      .then(j => j.timezone).catch(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+    aikaraja(paikanSaa({lat, lon}, T), 10000).catch(() => null)]);
   if (nro !== kp.nro || !kp.auki) return;
   const p = {nimi: nimi || `Valittu paikka (${koord})`, lat, lon, tz};
-  naytaValinta(e.latlng, `<b>${esc(p.nimi)}</b><br><span style="color:var(--mu)">${koord}</span>`, p);
+  const aika = T < alkuhetki() ? `Analyysi (MET Nordic) ${aikaTeksti(T)}` : kp.h === 0 ? "Nyt (ennuste)" : `Ennuste ${aikaTeksti(T)}`;
+  naytaValinta(e.latlng, `<b>${esc(p.nimi)}</b><br><span style="color:var(--mu)">${r ? aika : "Säätietoja ei saatu"}</span>`
+    + (r ? `<div class="ps">${saaHtml(r)}</div>` : ""), p);
 }
 function paivitaKarttaMerkit() {
   const k = kp.kartta, p = tila.valittu || tila.paikka;
-  if (p && !suosikit.some(s => samaPaikka(s, p))) {
+  if (p && !(kp.tasot.suosikit && suosikit.some(s => samaPaikka(s, p)))) {
     if (!kp.valittuMerkki) kp.valittuMerkki = L.circleMarker([p.lat, p.lon], {radius: 7, weight: 3, color: "#fff", fillColor: "#E0201B", fillOpacity: 1}).addTo(k);
     kp.valittuMerkki.setLatLng([p.lat, p.lon]).unbindTooltip().bindTooltip(esc(p.nimi), {direction: "top", offset: [0, -8]});
     if (!k.hasLayer(kp.valittuMerkki)) kp.valittuMerkki.addTo(k);
@@ -2869,8 +2934,8 @@ async function avaaKartta() {
   kp.hetki = null;
   piirraAsteikko();
   toistaKartta(false);
+  kp.saat.clear();
   asetaHetki(0, true);
-  haeSuosikkienSaat();
 }
 function suljeKartta() {
   if (!kp.auki) return;
@@ -2924,7 +2989,7 @@ for (const osa of [$("kp-ala")]) {
 // Väritys interpoloidaan asemien arvoista (käänteisen etäisyyden painotus) ja häivytetään,
 // kun lähimpään asemaan on yli KENTTA_KM.
 const KARTTATASOT = "saaikkuna-karttatasot", KENTTA_KM = 55, KENTTA_HAIVYTYS = 30, KENTTA_PEITTO = 0.85;
-kp.tasot = {ennusteet: true, tutka: true, vrkaika: true, kentta: ""};
+kp.tasot = {suosikit: true, ennusteet: true, tutka: true, vrkaika: true, kentta: ""};
 try { Object.assign(kp.tasot, JSON.parse(localStorage.getItem(KARTTATASOT)) || {}); } catch {}
 kp.kenttaPisteet = []; kp.kenttaNro = 0; kp.vrkHav = new Map(); kp.minmax = new Map();
 const vaihtele = (asteikko, v) => {
@@ -2983,6 +3048,7 @@ async function sade5Pisteet() {
   const paivat = ajat.filter(t => asemat.filter(a => a.arvot.has(t)).length > asemat.length / 2).slice(-5);
   const pisteet = asemat.filter(a => paivat.every(t => a.arvot.has(t))).map(a => ({lat: a.lat, lon: a.lon, v: paivat.reduce((x, t) => x + a.arvot.get(t), 0)}));
   const pv = t => { const d = new Date(t); return `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`; };
+  if (paivat.length === 5) kp.sade5Paivat = paivat;
   return {pisteet, otsikko: paivat.length ? `Sademäärä ${pv(paivat[0])}–${pv(paivat[paivat.length - 1])}` : "Sademäärä 5 vrk"};
 }
 async function lumiPisteet() {
@@ -3030,6 +3096,8 @@ async function paivitaKentta() {
   const nro = ++kp.kenttaNro, laji = kp.tasot.kentta, K = KENTAT[laji];
   if (!kp.kartta) return;
   let pisteet = [], otsikko = K ? K.nimi : "";
+  if (kp.kenttaLaji !== laji) { kp.kenttaLaji = laji; kp.kenttaPisteet = []; kp.seliteOtsikko = otsikko; naytaSelite(otsikko); }
+  mnRakenna(); piirraKentta(); mnPaivita();  // MET Nordic -väritys näkyviin heti, kun hila on muistissa
   if (K) try {
     if (laji === "lampo" || laji === "tuuli") {
       const v = laji === "lampo" ? s => s.lampo : s => s.tuuli;
@@ -3056,7 +3124,7 @@ function piirraKentta() {
   const W = koko.x + 2 * reuna.x, H = koko.y + 2 * reuna.y;
   c.width = W; c.height = H;
   L.DomUtil.setPosition(c, k.containerPointToLayerPoint([-reuna.x, -reuna.y]));
-  const lahde = !K ? "" : kp.mnKentta ? "MET Nordic" : (kp.tasot.kentta === "lampo" || kp.tasot.kentta === "tuuli") ? "asemat" : "";
+  const lahde = !K ? "" : kp.mnKentta ? "MET Nordic" : MN_LAJIT.has(kp.tasot.kentta) ? "asemat" : "";
   if (lahde !== kp.kenttaLahde) { kp.kenttaLahde = lahde; naytaSelite(kp.seliteOtsikko || ""); }
   if (K && kp.mnKentta) return piirraHila(K, c, reuna, A, W, H);
   if (!K || !kp.kenttaPisteet.length) return;
@@ -3089,25 +3157,30 @@ function piirraKentta() {
   g.drawImage(pieni, -A / 2, -A / 2, w * A, h * A);
 }
 
-/* ---------- MET Nordic -hila (lämpötila ja tuuli) ---------- */
-// MET Norwayn 1 km:n analyysi- ja ennustemalli Open-Meteon kautta: menneet 3 vrk ja ennuste noin 2,5 vrk eteenpäin.
-// Näkymän päälle haetaan säännöllinen pistehila (tiheys zoomin mukaan, enintään MN_MAKS pistettä).
-// Haut rajataan Suomeen ja lähialueelle (Open-Meteon ilmaiskäytössä enintään 600 pistettä minuutissa).
+/* ---------- MET Nordic -hila ---------- */
+// MET Norwayn 1 km:n analyysi- ja ennustemalli Open-Meteon kautta: menneet 8 vrk ja ennuste noin 2,5 vrk eteenpäin.
+// Näkymän päälle haetaan säännöllinen pistehila (tiheys zoomin mukaan, enintään MN_MAKS pistettä) koko mallin alueelta.
+// Open-Meteon ilmaiskäytössä enintään 600 pistettä minuutissa ja 5000 tunnissa; rajan täyttyessä väritys lasketaan asemista.
 // Pisteet ovat kiinteässä hilassa, joten siirreltäessä haetaan vain uudet pisteet. Tiedot vanhenevat tunnissa.
-const MN_URL = "https://api.open-meteo.com/v1/forecast", MN_ASKELEET = [0.025, 0.05, 0.1, 0.2, 0.3, 0.5], MN_MAKS = 220, MN_ERA = 100;
-// MET Nordicin alueen itäraja (leveysaste, suurin pituusaste); raja tarkistettu kokeilemalla, marginaali 0,2°.
-const MN_ITARAJA = [[54, 28.6], [56, 29.4], [58, 30.2], [59.5, 30.9], [61, 31.7], [62.5, 32.7], [64, 33.7], [65.5, 34.6], [67, 35.8], [68.5, 37.2], [70, 39], [71.5, 40.7]];
+const MN_URL = "https://api.open-meteo.com/v1/forecast", MN_ASKELEET = [0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5], MN_MAKS = 500, MN_ERA = 100;
+const MN_LAJIT = new Set(["lampo", "tuuli", "alin", "ylin", "sade5"]);
+// MET Nordicin alue (leveysaste, pituusaste) myötäpäivään; reunat tarkistettu kokeilemalla, marginaali noin 0,2–0,3°.
+const MN_ALUE = [[53.5, 2.2], [55, 1.3], [57, 0.8], [59, -0.2], [61, -1.1], [63, -2.5], [65, -3.9], [67, -5.3], [69, -7.2], [71, -9.5], [72.4, -8.6],
+  [73.1, 0], [73.4, 5], [73.55, 10], [73.55, 20], [73.4, 25], [73.1, 30], [72.6, 35], [71.3, 40.4], [70, 38.8], [68.5, 37], [67, 35.6], [65.5, 34.4],
+  [64, 33.5], [62.5, 32.5], [61, 31.5], [59.5, 30.7], [58, 30], [56, 29.2], [54, 28.4], [53.2, 25], [53.2, 20], [53.3, 15], [53.2, 10], [52.9, 5]];
+const MN_RAJAT = [52.8, 73.7, -10, 41];  // etelä, pohjoinen, länsi, itä
 kp.mn = new Map(); kp.mnKentta = null; kp.mnHaussa = false; kp.mnUudelleen = false; kp.mnEsto = 0;
 function mnAlueella(lat, lon) {
-  if (lat < 58.5 || lat > 71 || lon < 16 || lon > 34) return false;
-  let i = 1;
-  while (i < MN_ITARAJA.length - 1 && MN_ITARAJA[i][0] < lat) i++;
-  const [a0, b0] = MN_ITARAJA[i - 1], [a1, b1] = MN_ITARAJA[i];
-  return lon < b0 + (b1 - b0) * (lat - a0) / (a1 - a0) - 0.2;
+  let sisalla = false;
+  for (let i = 0, j = MN_ALUE.length - 1; i < MN_ALUE.length; j = i++) {
+    const [ai, oi] = MN_ALUE[i], [aj, oj] = MN_ALUE[j];
+    if ((ai > lat) !== (aj > lat) && lon < oi + (oj - oi) * (lat - ai) / (aj - ai)) sisalla = !sisalla;
+  }
+  return sisalla;
 }
 function mnHila(vahintaan = 0) {
   const b = kp.kartta.getBounds().pad(0.1);
-  const ala = Math.max(b.getSouth(), 58.3), yla = Math.min(b.getNorth(), 71.2), vasen = Math.max(b.getWest(), 15.8), oikea = Math.min(b.getEast(), 34.2);
+  const ala = Math.max(b.getSouth(), MN_RAJAT[0]), yla = Math.min(b.getNorth(), MN_RAJAT[1]), vasen = Math.max(b.getWest(), MN_RAJAT[2]), oikea = Math.min(b.getEast(), MN_RAJAT[3]);
   for (const a of MN_ASKELEET.filter(x => x >= vahintaan)) {
     const g = {a, i0: Math.floor(ala / a), i1: Math.ceil(yla / a), j0: Math.floor(vasen / (2 * a)), j1: Math.ceil(oikea / (2 * a))};
     if ((g.i1 - g.i0 + 1) * (g.j1 - g.j0 + 1) <= MN_MAKS || a === MN_ASKELEET[MN_ASKELEET.length - 1]) return g;
@@ -3116,7 +3189,7 @@ function mnHila(vahintaan = 0) {
 const mnAvain = (a, i, j) => `${a}|${i}|${j}`;
 async function mnHaeEra(pisteet) {
   const u = `${MN_URL}?latitude=${pisteet.map(q => q.lat.toFixed(4)).join()}&longitude=${pisteet.map(q => q.lon.toFixed(4)).join()}`
-    + "&hourly=temperature_2m,wind_speed_10m&models=metno_nordic&past_days=3&forecast_days=4&timezone=GMT&wind_speed_unit=ms";
+    + "&hourly=temperature_2m,wind_speed_10m,precipitation&models=metno_nordic&past_days=8&forecast_days=4&timezone=GMT&wind_speed_unit=ms";
   const v = await fetch(u), d = await v.json().catch(() => ({}));
   if (!v.ok || d.error) {
     // Jos jokin piste on mallin alueen ulkopuolella, koko pyyntö hylätään: puolitetaan ja kokeillaan osat erikseen.
@@ -3132,12 +3205,12 @@ async function mnHaeEra(pisteet) {
   const haettu = Date.now();
   (Array.isArray(d) ? d : [d]).forEach((o, n) => {
     const h = o.hourly;
-    kp.mn.set(pisteet[n].avain, {alku: Date.parse(h.time[0] + ":00Z"), lampo: h.temperature_2m, tuuli: h.wind_speed_10m, haettu});
+    kp.mn.set(pisteet[n].avain, {alku: Date.parse(h.time[0] + ":00Z"), lampo: h.temperature_2m, tuuli: h.wind_speed_10m, sade: h.precipitation, haettu});
   });
 }
 async function mnPaivita() {
   const laji = kp.tasot.kentta;
-  if (!kp.kartta || !kp.auki || (laji !== "lampo" && laji !== "tuuli") || Date.now() < kp.mnEsto) return;
+  if (!kp.kartta || !kp.auki || !MN_LAJIT.has(laji) || Date.now() < kp.mnEsto) return;
   if (kp.mnHaussa) { kp.mnUudelleen = true; return; }
   const g = mnHila(), puuttuu = [];
   if (g.i1 < g.i0 || g.j1 < g.j0) return;
@@ -3164,7 +3237,7 @@ async function mnPaivita() {
 function mnRakenna() {
   const laji = kp.tasot.kentta;
   kp.mnKentta = null;
-  if (!kp.kartta || (laji !== "lampo" && laji !== "tuuli")) return;
+  if (!kp.kartta || !MN_LAJIT.has(laji)) return;
   const tavoite = mnHila();
   for (const a of MN_ASKELEET) {
     if (a < tavoite.a) continue;
@@ -3172,8 +3245,34 @@ function mnRakenna() {
     if (kentta) { kp.mnKentta = kentta; return; }
   }
 }
+// Hilapisteen arvo: lämpötila ja tuuli hetkellä T, alin ja ylin T:n paikallisen vuorokauden tunneista,
+// sademäärä samoilta viideltä sadevuorokaudelta (06–06 UTC) kuin asemilla. NaN, jos tunteja puuttuu.
+function mnArvo(e, laji, T) {
+  if (laji === "lampo" || laji === "tuuli") { const x = e[laji][Math.round((T - e.alku) / TUNTI)]; return x == null ? NaN : x; }
+  if (laji === "sade5") {
+    const [i0, i1] = kp.mnSadeJakso.map(t => Math.round((t - e.alku) / TUNTI));
+    let s = 0;
+    for (let i = i0 + 1; i <= i1; i++) { const x = e.sade[i]; if (x == null) return NaN; s += x; }  // arvo merkitty tunnin loppuun
+    return s;
+  }
+  const d = new Date(T); d.setHours(0, 0, 0, 0);
+  const i0 = Math.round((+d - e.alku) / TUNTI);
+  let m = laji === "alin" ? Infinity : -Infinity;
+  for (let i = i0; i < i0 + 24; i++) { const x = e.lampo[i]; if (x == null) return NaN; m = laji === "alin" ? Math.min(m, x) : Math.max(m, x); }
+  return m;
+}
+function mnSadeJakso() {
+  let p = kp.sade5Paivat;
+  if (!p) {  // asemien päiviä ei vielä tiedossa: viisi viimeistä päättynyttä sadevuorokautta
+    let L = Date.parse(suomenPaiva()) + 6 * TUNTI;
+    if (L > Date.now()) L -= VRK;
+    p = [5, 4, 3, 2, 1].map(n => L - n * VRK - 6 * TUNTI);
+  }
+  return [p[0] + 6 * TUNTI, p[p.length - 1] + 30 * TUNTI];
+}
 function mnKokoa(g, laji) {
   const T = kpAika() ?? alkuhetki(), ni = g.i1 - g.i0 + 1, nj = g.j1 - g.j0 + 1;
+  if (laji === "sade5") kp.mnSadeJakso = mnSadeJakso();
   if (ni < 2 || nj < 2) return null;
   const v = new Float32Array(ni * nj).fill(NaN);
   let alueella = 0, arvoja = 0;
@@ -3181,7 +3280,7 @@ function mnKokoa(g, laji) {
     const e = kp.mn.get(mnAvain(g.a, g.i0 + i, g.j0 + j));
     if (!e || e.ulkona) continue;
     alueella++;
-    const x = e[laji][Math.round((T - e.alku) / TUNTI)];
+    const x = mnArvo(e, laji, T);
     if (Number.isFinite(x)) { v[i * nj + j] = x; arvoja++; }
   }
   return arvoja >= 4 && arvoja >= 0.7 * alueella ? {...g, ni, nj, v} : null;
@@ -3233,6 +3332,7 @@ $("kp-tasovalikko").addEventListener("change", e => {
   if (i.dataset.taso === "tutka") paivitaTutkakerros();
   else if (i.dataset.taso === "vrkaika") savyta();
   else if (i.dataset.taso === "ennusteet") harvenna();
+  else if (i.dataset.taso === "suosikit") { haeSuosikkienSaat(); paivitaKarttaMerkit(); harvenna(); }
   else { paivitaKentta(); savyta(); }
 });
 
